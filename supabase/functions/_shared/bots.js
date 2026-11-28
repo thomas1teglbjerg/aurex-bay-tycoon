@@ -8,6 +8,8 @@ import { BOT_PERS, BOT_REL as R, BOT_TALK, BOT_SUBJ, BOT_CHAT, TYPES, GOODS, REC
 import * as MAIL from './mail.js';
 import * as OPS from './ops.js';
 import * as DEAL from './deals.js';
+import * as TAL from './talent.js';
+import * as SIG from './signature.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -268,6 +270,8 @@ const weak = (city, l, p, ctx) => !ctx.hasLegal(l, p) && !ctx.staffed(l) && !(ci
 function move(city, b, p, ctx) {
   const { out, same, theirs } = moves(city, b, p, ctx); if (!out.length) return false;
   const k = out[Math.floor(Math.random() * out.length)];
+  // Mei Lin catches one rival move a quarter before it lands
+  if (SIG.meiCatch(city, p)) { SIG.meiMail(city, p, b.name, { war: 'start a price war with one of your companies', steal: 'steal an order that is waiting for your answer', press: 'pay for a Gazette story about one of your companies', talent: 'make an offer for one of your specialists', hostile: 'bid for one of your companies' }[k]); rel(city, b.id, p.id).said = { m: city.m, t: 'Tried something, but Mei Lin was ahead of me' }; return true; }
   if (k === 'war') {
     const [l, bl] = same[Math.floor(Math.random() * same.length)];
     st(city, b.id).war = { pid: p.id, lid: l.id, blid: bl.id, from: city.g, until: r4(city.g + R.war.weeks * WEEK) };
@@ -292,6 +296,11 @@ function move(city, b, p, ctx) {
   if (k === 'press') {
     const l = theirs.sort((a, c) => c.ops.customers - a.ops.customers)[0], fee = ctx.pressFee();
     b.cash = r4(b.cash - fee); ctx.payPaper(fee);
+    if (TAL.leads(city, l, 't-clara')) { // Clara Novak's denial runs instead
+      ctx.news(`${co(l)} answers back`, `${b.name} paid for a story about ${p.name}'s ${TYPES[l.type].name.toLowerCase()}, but the Gazette printed Clara Novak's denial instead.`, 'info', { lid: l.id });
+      MAIL.send(p, { g: city.g, m: city.m, from: { n: TAL.PERSON['t-clara'].name, r: TAL.title(city, 't-clara'), tid: 't-clara' }, subj: 'The Gazette story is dead', body: `${b.name} paid the Gazette for a story about ${co(l)}. I got our side to the editor first and they printed our denial instead. No harm done.`, kind: 'good', lid: l.id });
+      rel(city, b.id, p.id).said = { m: city.m, t: 'Paid for a Gazette story that never ran' }; return true;
+    }
     l.ops.rep = clamp(l.ops.rep - R.press.rep, 0, 100); l.ops.customers = Math.max(20, l.ops.customers * (1 - R.press.cust));
     const heads = [`Is ${co(l)} overrated?`, `Questions about the service at ${co(l)}`, `${co(l)}: all show, no substance?`], h = heads[Math.floor(Math.random() * heads.length)];
     ctx.news(h, `${b.name} paid for a story in The Aurex Gazette about ${p.name}'s ${TYPES[l.type].name.toLowerCase()} in ${l.district}.`, 'bad', { press: true, lid: l.id });

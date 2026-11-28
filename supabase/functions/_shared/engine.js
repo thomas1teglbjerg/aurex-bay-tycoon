@@ -1,7 +1,7 @@
 // Aurex Bay Tycoon — game engine.
 // Pure functions over one plain "city" object, so the exact same rules run in the browser demo
 // and server-side in the Supabase Edge Function. Time is real time: 1 game year = 1 real week (speed 1).
-import { RECIPES, DISTRICTS, TYPES, SYNERGY, SIZES, LISTINGS, STAFF, STOCKS, WORLD, DECISIONS, HAPPENINGS, BOTS, CONFIG, VINTAGE, VIP, DEPT_DEFAULTS, WORKER, GOODS, TAKEOVER, SOMMELIER, CRAFT, BOT_REL, MAIL_HAP, DEC_FROM, MAIL_PACE, GAZETTE, PRESTIGE_TIERS, PRESTIGE, MAINT, placeOn, LIFE as LIFE_CFG } from './content.js';
+import { RECIPES, DISTRICTS, TYPES, SYNERGY, SIZES, LISTINGS, STAFF, STOCKS, WORLD, DECISIONS, HAPPENINGS, BOTS, CONFIG, VINTAGE, VIP, DEPT_DEFAULTS, WORKER, GOODS, TAKEOVER, SOMMELIER, SIGNATURE as SG, CRAFT, BOT_REL, MAIL_HAP, DEC_FROM, MAIL_PACE, GAZETTE, PRESTIGE_TIERS, PRESTIGE, MAINT, placeOn, LIFE as LIFE_CFG } from './content.js';
 import * as OPS from './ops.js';
 import * as LOG from './logistics.js';
 import * as LIFE from './life.js';
@@ -22,7 +22,8 @@ import * as CH from './chance.js';
 import * as AUTO from './cars.js';
 import * as CAS from './casino.js';
 import * as PK from './poker.js';
-export { OPS, LOG, LIFE, TAL, BR, ADS, MAIL, CAR, DEAL, GZ, QT, HD, BOT, BK, CH, AUTO, CAS, PK };
+import * as SIG from './signature.js';
+export { OPS, LOG, LIFE, TAL, BR, ADS, MAIL, CAR, DEAL, GZ, QT, HD, BOT, BK, CH, AUTO, CAS, PK, SIG };
 OPS.setFreightQuote((cid, v, q, route) => LOG.freight(cid, v, q, route));
 
 const TRADE_MULT = { Boom: 1.3, Stable: 1, Recession: 0.6, Crisis: 0.4 };
@@ -68,6 +69,7 @@ const LCTX = { feed: (p, m, t, x, k) => feed(p, m, t, x, k), news: (city, m, t, 
 export function inactive(city, p) { if (p && p.coop) { const hs = p.people.filter((x) => !x.bot); return !hs.length || hs.every((x) => inactive(city, x)); } return !!p && !p.bot && !p.admin && city.m - (p.lastAct ?? city.m) >= TAKEOVER.inactiveMonths; }
 const TCTX = { onPoach: (city, b, p, tid, name) => BOT.onPoach(city, b, p, tid, name, bx(city)), mail: (city, p, x) => mailEmp(city, p, x), feed: (p, m, t, x, k) => (p.coop ? p.people.filter((q) => !q.bot).forEach((q) => feed(q, m, `${p.name}: ${t}`, x, k)) : feed(p, m, t, x, k)), news: (city, m, t, x, k) => news(city, m, t, x, k), unassign: (city, p, k) => unassign(city, p, k),
   listing: (city, id) => listing(city, id), automationWithout: (l, dept) => { const d = l.ops && l.ops.depts[dept]; return d ? d.w / OPS.needWorkers(l, dept) : 0; } };
+export const _TCTX = TCTX; // tests
 // what career.js needs to know about the city
 const lastProfit = (l) => { const h = l.ops && l.ops.hist && l.ops.hist[l.ops.hist.length - 1]; return h ? h.b2c + h.goods + h.ypi - h.sup - (h.fr || 0) - h.sal - h.bud - (h.heads || 0) - h.maint : 0; };
 const CCTX = { inactive: (p) => inactive(CCTX.city, p), listing: (city, id) => listing(city, id), canRun: (pid, l) => canRun(CCTX.city, pid, l),
@@ -104,7 +106,7 @@ export function dealContacts(city, pid) { const p = city.players[pid]; return co
 // what bots.js may do in the city: the same rules as players
 const bx = (city) => ({
   listing: (id) => listing(city, id), ownedBy: (k, id) => ownedBy(city, k, id), value: (l) => listingValue(l), price: (l) => listingPrice(l), takeoverPrice: (l) => takeoverPrice(city, l),
-  hasLegal: (l, p) => hasHead(city, l, p, 'robert'), staffed: (l) => !!(l.ops && OPS.automation(l, 'ops') >= 0.8 && OPS.automation(l, 'sales') >= 0.8),
+  hasLegal: (l, p) => hasHead(city, l, p, 'robert') || TAL.has(city, p, 't-ingrid'), sig: SIG, staffed: (l) => !!(l.ops && OPS.automation(l, 'ops') >= 0.8 && OPS.automation(l, 'sales') >= 0.8),
   inactive: (p) => inactive(city, p), news: (t, x, k, e) => news(city, city.m, t, x, k, e), feed: (p, t, x, k) => feed(p, city.m, t, x, k), notify: (l, t, x, k) => notifyOwner(city, l, t, x, k),
   trade: (p, id, q) => tradeStock(city, p, id, q), assign: (l, b) => assignOwner(city, l, { k: 'p', id: b.id }, city.m),
   placeHostile: (l, b, amt, consent) => placeHostile(city, l, b, amt, consent), offerAccept: (o) => completeOffer(city, o, city.m),
@@ -393,6 +395,7 @@ export function personalParts(city, p) {
   const parts = [];
   if (city.life) { const t = LIFE.tierOf(city, p); if (t) parts.push(['Prestige tier', -t * 0.5]); const cut = LIFE.bankCut(city, p); if (cut) parts.push(['Friends among bankers', -cut]); }
   if (CAR.hasSpec(p, 'banker')) parts.push(['Banker specialisation', -1]);
+  if (TAL.has(city, p, 't-henrik')) parts.push(['Henrik Vos negotiates', -SG.henrik]);
   return parts;
 }
 export function loanRate(city, p) { return Math.max(1, r2(loanRateParts(city, p).reduce((a, [, v]) => a + v, 0))); }
@@ -484,13 +487,15 @@ export function listingYield(city, l, owner) {
       if (!p.bot && l.ops) Object.entries(l.ops.depts).forEach(([dept, d]) => { const v = CAR.headYpiOf(d) * s; if (v) { const who = city.players[String(d.who).slice(2)]; ypi += v; notes.push(`${who ? who.name.split(' ')[0] : 'Owner'} leads ${OPS.deptFor(l, dept).name} +${r2(v)}`); } });
       if (OPS.hasSp(l, 'motor') && (l.type === 'autorepair' || l.type === 'dealer')) { ypi += 0.5 * s; notes.push(`The Car Guy +${r2(0.5 * s)}`); }
       if (OPS.hasSp(l, 'crisis') && econ === 'Crisis') { ypi += 2 * s; notes.push(`Crisis Manager +${r2(2 * s)}`); }
-      if (!p.bot && city.talent) Object.entries(p.assign || {}).forEach(([spec, a]) => { if (!a || a.lid !== l.id) return; const tid = p.team && p.team[spec], t = tid && city.talent[tid]; if (!t || t.leave != null) return; const v = TAL.headYpi(t.rating) * s; ypi += v; notes.push(`${TAL.PERSON[tid].name.split(' ')[0]} leads ${OPS.deptFor(l, a.dept).name} +${r2(v)}`); });
+      if (!p.bot && city.talent) Object.entries(p.assign || {}).forEach(([spec, a]) => { if (!a || a.lid !== l.id) return; const tid = p.team && p.team[spec], t = tid && city.talent[tid]; if (!t || t.leave != null) return; const v = TAL.headYpi(t.rating) * TAL.ypiK(tid) * s; if (v > 0.004) { ypi += v; notes.push(`${TAL.PERSON[tid].name.split(' ')[0]} leads ${OPS.deptFor(l, a.dept).name} +${r2(v)}`); } });
     }
   }
   const lv2 = CB.sectorLevy(city, l.type); if (lv2 && ypi > 0) { const v = ypi * lv2 / 100; ypi -= v; notes.push(`National bank levy −${r2(v)}`); }
   if (l.newUntil != null && city.m < l.newUntil && ypi > 0) { const v = ypi * BLD.B.newBonus; ypi += v; notes.push(`New building +${r2(v)}`); }
   { const k = BLD.condMult(l); if (k < 1) { if (ypi > 0) { notes.push(`${BLD.condLabel(l)} repair −${r2(ypi * (1 - k))}`); ypi *= k; } trade *= k; } }
   const cy = CH.ypiOf(l); if (cy) { ypi += cy.v; notes.push(`${cy.note} +${r2(cy.v)}`); }
+  { const lc = SIG.licence(city, l); if (lc) { ypi += lc[0]; notes.push(`${lc[1]} ${lc[0] >= 0 ? '+' : '−'}${r2(Math.abs(lc[0]))}`); } }
+  if (SIG.turnaround(city, l) && ypi > 0) { const v = ypi * SG.viktor.ypi; ypi += v; notes.push(`Viktor's turnaround +${r2(v)}`); }
   return { ypi: r2(ypi), trade: r2(trade), total: r2(ypi + trade), notes };
 }
 // yearly interest every other tycoon pays on bank loans (the national bank earns a share of it)
@@ -663,11 +668,17 @@ function endSeason(city) {
 // small weekly moves: share prices, supply prices, queued customer orders and rival bids at the auction house
 function weekBoundary(city, wk, monthEnd) {
   if (!monthEnd) settleAll(city, wk / 48);
+  const next = {};
   STOCKS.forEach((s) => {
-    const st = city.stocks[s.id]; st.p = Math.max(0.1, st.p * (1 + walk(s.id, wk - 1, TICKS_PER_WEEK))); let ch = s.d[ECON_IX[city.econ]] / 48 + (rand() - 0.5) * 0.024;
-    if (rand() < 0.03) { const jump = (rand() < 0.5 ? -1 : 1) * (0.04 + rand() * 0.06); ch += jump; if (city.m > 0) news(city, city.m, `${s.name} ${jump > 0 ? 'jumps' : 'drops'} ${Math.round(Math.abs(jump) * 100)}% this week`, jump > 0 ? pick(['Strong orders surprise analysts.', 'A big contract is rumoured.', 'Buyers pile in after upbeat guidance.']) : pick(['A profit warning spooks investors.', 'A key client walks away.', 'Regulators open an inquiry.']), jump > 0 ? 'good' : 'bad', { stock: s.id }); }
+    const st = city.stocks[s.id]; st.p = Math.max(0.1, st.p * (1 + walk(s.id, wk - 1, TICKS_PER_WEEK)));
+    // each week's change is drawn one week ahead (st.nx), so a good analyst can read it
+    const draw = () => ({ ch: s.d[ECON_IX[city.econ]] / 48 + (rand() - 0.5) * 0.024, jump: rand() < 0.03 ? (rand() < 0.5 ? -1 : 1) * (0.04 + rand() * 0.06) : 0 });
+    const now = st.nx || draw(); st.nx = draw(); next[s.id] = (1 + walk(s.id, wk, TICKS_PER_WEEK)) * (1 + st.nx.ch + st.nx.jump) - 1;
+    let ch = now.ch;
+    if (now.jump) { const jump = now.jump; ch += jump; if (city.m > 0) news(city, city.m, `${s.name} ${jump > 0 ? 'jumps' : 'drops'} ${Math.round(Math.abs(jump) * 100)}% this week`, jump > 0 ? pick(['Strong orders surprise analysts.', 'A big contract is rumoured.', 'Buyers pile in after upbeat guidance.']) : pick(['A profit warning spooks investors.', 'A key client walks away.', 'Regulators open an inquiry.']), jump > 0 ? 'good' : 'bad', { stock: s.id }); }
     st.p = Math.max(0.1, Math.round(st.p * (1 + ch) * 1000) / 1000); st.h.push(st.p); if (st.h.length > 104) st.h.shift();
   });
+  SIG.priyaWeek(city, next);
   if (city.market) Object.entries(city.market).forEach(([g, mk]) => { mk.p = Math.max(OPS.exportPrice(city, g), Math.min(OPS.importPrice(city, g), Math.round(mk.p * (1 + (rand() - 0.5) * 0.012) * 10000) / 10000)); });
   if (!monthEnd) {
     city.listings.forEach((l) => { if (l.ops && l.owner && !BLD.idle(l)) OPS.weekStep(city, CTX, l, wk); });
@@ -813,6 +824,8 @@ function happening(city, l, h, v = 0) {
   // a chance card left its mark: a settled claim takes the hit, an open one doubles it
   const cx = h.kind === 'bad' ? CH.onBad(city, l) : null;
   if (cx === 'shield') { mailTo(city, l, { ...base, from: { n: CH.CARDS.legal.from[0], r: CH.CARDS.legal.from[1], k: 'law' }, subj: mh.subj || h.title, body: `${fill(h.text)} The settlement you paid for covered it. Nothing for you to do.`, kind: 'good' }); return true; }
+  if (h.kind === 'bad' && TAL.leads(city, l, 't-clara')) { const half = (fx) => { if (!fx) return fx; const y = { ...fx }; ['rep', 'cust', 'morale', 'cash', 'stock', 'rp'].forEach((k) => { if (typeof y[k] === 'number' && (k === 'stock' ? y[k] > 0 : y[k] < 0)) y[k] = k === 'rep' || k === 'morale' || k === 'rp' ? Math.round(y[k] * SG.clara) : y[k] * SG.clara; }); if (fx.gamble) y.gamble = [fx.gamble[0], half(fx.gamble[1]), half(fx.gamble[2])]; return y; };
+    h = { ...h, fx: half(h.fx) }; mh = { ...mh, body: mh.body && `${mh.body} Clara has already talked to the right people, so it hurts half as much.`, opts: mh.opts && mh.opts.map((x) => (x.fx ? { ...x, d: undefined, fx: half(x.fx) } : x)) }; } // Clara Novak's damage control
   if (cx === 'dbl') { h = { ...h, fx: CH.twice(h.fx) }; mh = { ...mh, body: mh.body && `${mh.body} The old claim against us comes back on top of it, so it costs twice as much.`, opts: mh.opts && mh.opts.map((x) => ({ ...x, d: x.d && `${x.d} Twice as hard this time.`, fx: CH.twice(x.fx) })) }; }
   if (mh.opts) {
     const opts = mh.opts.map((x) => { const fx = MAIL.scaleFx(x.fx, s); return { l: x.l, d: x.d ? x.d.replace(/(\d+(?:\.\d+)?) M/g, (_, v) => `${Math.round(v * s * 100) / 100} M`) : MAIL.fxText(fx), fx, ...(x.safe ? { safe: true } : {}) }; });
@@ -899,6 +912,7 @@ export function answerMail(city, p, id, ix, auto) {
   if (o.bot) { const r = BOT.answer(city, p, x, o, bx(city)); if (r.ok === false && !auto) return r; out = r.msg || ''; }
   if (o.bk) { const r = BK.answer(city, p, o.bk, kx(city)); out = r.msg || ''; }
   if (o.ch) { const r = CH.answer(city, p, x, o, chx(city)); if (r.ok === false && !auto) return r; out = r.msg || ''; }
+  if (o.sig) { const r = SIG.answer(city, p, x, o, sx(city)); if (r.ok === false && !auto) return r; out = r.msg || ''; }
   if (o.car) { const r = AUTO.answer(city, p, x, o, ax(city)); if (r.ok === false && !auto) return r; out = r.msg || ''; }
   if (o.gz) { const pl = GZ.paper(city); if (!pl || !canRun(city, p.id, pl)) out = 'The paper is no longer yours.'; else { const r = GZ.answer(city, o.gz, gzctx(city)); out = r.msg || ''; } }
   if (o.act) {
@@ -916,7 +930,7 @@ function mailWeek(city) {
     p.mail.filter(MAIL.isOpen).forEach((x) => {
       if (x.oid) { const o = (city.tOffers || []).find((y) => y.id === x.oid); if (!o || o.status !== 'open') closeMail(city, p, x, -1, true, o ? `The offer was ${o.status === 'accepted' ? 'accepted' : o.status === 'declined' ? 'declined' : 'closed'}.` : 'The offer is closed.'); return; }
       if (x.dec) { if (!p.inbox.some((d) => d.id === x.dec)) closeMail(city, p, x, -1, true, 'Settled.'); return; }
-      if (x.due != null && x.due <= city.g + 1e-9) answerMail(city, p, x.id, x.bot || x.ch || x.car ? Math.max(0, x.opts.findIndex((o) => o.safe)) : MAIL.autoPick(x, p.policy, rand), true); // the autopilot never sells or pays for you when a rival writes
+      if (x.due != null && x.due <= city.g + 1e-9) answerMail(city, p, x.id, x.bot || x.ch || x.car || x.sig ? Math.max(0, x.opts.findIndex((o) => o.safe)) : MAIL.autoPick(x, p.policy, rand), true); // the autopilot never sells or pays for you when a rival writes
     });
   });
 }
@@ -946,8 +960,9 @@ function monthBoundary(city, m) {
   OPS.marketMonth(city);
   running.forEach((l) => OPS.closeMonth(l, m, monthLines(city, l)));
   // warehouse automation only runs when a logistics specialist (Carlos) is on staff
-  Object.values(city.players).filter((p) => !p.bot && hasStaff(p, 'carlos')).forEach((p) => LOG.monthly(city, p, OPS.needsPerMonth, (g) => OPS.importPrice(city, g), m / 12));
+  Object.values(city.players).filter((p) => !p.bot && hasStaff(p, 'carlos')).forEach((p) => LOG.monthly(city, p, OPS.needsPerMonth, (g) => SIG.lockOf(city, p.id, g) ?? OPS.importPrice(city, g), m / 12));
   if (city.talent) TAL.monthStep(city, m, { ...TCTX, inactive: (p) => inactive(city, p) });
+  if (city.talent) SIG.monthStep(city, m, sx(city));
   if (city.life) { LIFE.monthStep(city, m, LCTX); AUTO.monthStep(city, m, ax(city)); CAS.monthStep(city, m, csx(city)); }
   CAR.monthStep(city, m, cctx(city));
   takeoverMonth(city, m);
@@ -1075,6 +1090,10 @@ const cashOf = (city, o) => (!o ? 0 : o.k === 'p' ? (city.players[o.id] || { cas
 export const siteOf = (city, id) => listing(city, id) || (city.warehouses ? LOG.warehouse(city, id) || null : null);
 const ownO = (o) => (typeof o === 'string' ? { k: 'p', id: o } : o);
 const whRunners = (city, w) => (w.owner && city.players[w.owner] ? [city.players[w.owner]] : []);
+// what signature.js needs from the engine
+export const sx = (city) => ({ listing: (id) => listing(city, id), inactive: (p) => inactive(city, p), importPrice: (g) => OPS.importPrice(city, g),
+  runs: (pid) => city.listings.filter((l) => l.ops && canRun(city, pid, l)), keyAccount: (l) => OPS.keyAccount(city, CTX, l),
+  notify: (l, t, x, k) => notifyOwner(city, l, t, x, k), news: (t, x, k) => news(city, city.m, t, x, k) });
 export const bctx = (city) => ({ listing: (id) => siteOf(city, id), canRun: (pid, l) => !!l && (BLD.isWh(l) ? !!l.owner && l.owner === pid : canRun(city, pid, l)),
   runners: (l) => (BLD.isWh(l) ? whRunners(city, l) : runners(city, l)), name: (l) => (BLD.isWh(l) ? LOG.SITE[l.id].name : MAIL.coName(l)),
   credit: (o, v) => credit(city, ownO(o), v), debit: (o, v) => debit(city, ownO(o), v), cashOf: (o) => cashOf(city, ownO(o)),
@@ -1271,6 +1290,7 @@ export function protection(city, l) {
   const p = city.players[l.owner.id]; if (!p || p.bot) return { safe: true, why: '' };
   if (p.admin) return { safe: true, why: 'Administrator' };
   if (hasHead(city, l, p, 'robert')) return { safe: true, why: 'Legal head blocks hostile bids' };
+  if (TAL.has(city, p, 't-ingrid')) return { safe: true, why: 'Ingrid Falk, takeover lawyer, blocks hostile bids' };
   if (l.ops && OPS.automation(l, 'ops') >= 0.8 && OPS.automation(l, 'sales') >= 0.8) return { safe: true, why: 'Fully staffed: it runs itself' };
   if (!inactive(city, p)) return { safe: true, why: 'Owner is active', soft: true };
   { const h = HD.divOf(city, p); if (h && HD.divs(city, h).some((x) => !inactive(city, x))) return { safe: true, why: `${h.name} has an active owner`, soft: true }; }
@@ -1281,7 +1301,7 @@ function hostileBid(city, p, a) {
   const l = listing(city, a.lid); if (!l || !l.owner || l.owner.k !== 'p' || l.owner.id === p.id) return err('Pick a company owned by another tycoon.');
   if (protection(city, l).safe) return err('This company is protected. You can only make a friendly offer.');
   { const g = bigGate(city, p, l); if (g) return err(g); }
-  const amt = Math.round(Number(a.amt) || takeoverPrice(city, l)); if (amt < takeoverPrice(city, l) * TAKEOVER.minBid) return err(`The board will not consider less than ${Math.ceil(takeoverPrice(city, l) * TAKEOVER.minBid)} M.`);
+  const amt = Math.round(Number(a.amt) || takeoverPrice(city, l)), minB = TAL.has(city, p, 't-ingrid') ? SG.ingrid : TAKEOVER.minBid; if (amt < takeoverPrice(city, l) * minB) return err(`The board will not consider less than ${Math.ceil(takeoverPrice(city, l) * minB)} M.`);
   if (p.cash < amt) return err('You need the full amount in cash.');
   if (city.offers.some((o) => o.status === 'open' && o.lid === l.id && o.hostile)) return err('Another hostile bid is already running for this company.');
   placeHostile(city, l, p, amt); return ok(`Hostile bid placed. If ${city.players[l.owner.id].name} does not reject it within ${TAKEOVER.bidMonths} months, the company is yours.`);
@@ -1332,7 +1352,7 @@ function tradeStock(city, p, id, qty) {
     if (!p.shares[id]) { delete p.shares[id]; delete p.cost[id]; }
     qty = -q; msg = `Sold ${q} shares for ${r2(proceeds)} M (${gain >= 0 ? '+' : '−'}${r2(Math.abs(gain))} M ${gain >= 0 ? 'profit' : 'loss'}).`;
   }
-  st.p = Math.max(0.1, r2(st.p * (1 + (CAR.hasSpec(p, 'investor') ? 0.001 : 0.002) * qty))); st.h[st.h.length - 1] = st.p; // market impact from real orders
+  if (!TAL.has(city, p, 't-priya')) { st.p = Math.max(0.1, r2(st.p * (1 + (CAR.hasSpec(p, 'investor') ? 0.001 : 0.002) * qty))); st.h[st.h.length - 1] = st.p; } // market impact from real orders (Priya Shah trades without it)
   return ok(msg);
 }
 function linkNetwork(city, a, b, m) {
@@ -1503,7 +1523,8 @@ function applyAs(city, pid, p, action, a, now) {
         const spec = a.spec; if (!hasStaff(boss, spec)) return err('Recruit this specialist first.'); if (!d || d.head !== spec) return err('This specialist cannot lead that department.'); if (!o.depts[a.dept]) return err('Open the department first.');
         const moved = !boss.assign[spec] || boss.assign[spec].lid !== l.id; dropSelf(city, l, a.dept); dropHead(city, l, a.dept, spec); unassign(city, boss, spec); o.depts[a.dept].head = spec; o.depts[a.dept].who = boss.team && boss.team[spec]; boss.assign[spec] = { lid: l.id, dept: a.dept };
         const tid = boss.team && boss.team[spec]; if (tid && city.talent) { const t = city.talent[tid]; o.depts[a.dept].hb = TAL.headBonus(t.rating); if (moved) { t.boredom = Math.max(0, t.boredom - 30); t.chal = m; } }
-        return ok(`${(boss.team && boss.team[spec] ? TAL.PERSON[boss.team[spec]].name : staffDef(spec).name)} now leads ${d.name} at ${TYPES[l.type].name}.`);
+        const turn = tid && moved ? SIG.onAssign(city, l, tid, sx(city)) : null;
+        return ok(`${(boss.team && boss.team[spec] ? TAL.PERSON[boss.team[spec]].name : staffDef(spec).name)} now leads ${d.name} at ${TYPES[l.type].name}.${turn ? ' ' + turn : ''}`);
       }
       return err('Unknown action.');
     }
@@ -1538,7 +1559,7 @@ function applyAs(city, pid, p, action, a, now) {
     case 'whSell': case 'whImport': case 'whDispatch': case 'whExport': case 'whUpgrade': case 'whAuto': {
       LOG.ensureWarehouses(city); const w = LOG.warehouse(city, a.wid); if (!w || w.owner !== pid) return err('Not your warehouse.');
       if (action === 'whSell') { BLD.onRelease(city, w, bctx(city)); return LOG.sell(city, p, w); }
-      if (action === 'whImport') return LOG.importTo(city, p, w, a.g, Number(a.qty), OPS.importPrice(city, a.g), city.g, LOG.CARRIER[a.carrier] ? a.carrier : 'ridge');
+      if (action === 'whImport') return LOG.importTo(city, p, w, a.g, Number(a.qty), SIG.lockOf(city, p.id, a.g) ?? OPS.importPrice(city, a.g), city.g, LOG.CARRIER[a.carrier] ? a.carrier : 'ridge');
       if (action === 'whDispatch') return LOG.dispatch(city, p, w, listing(city, a.lid), a.g, Number(a.qty), city.g);
       if (action === 'whExport') return LOG.exportFrom(city, p, w, a.g, Number(a.qty), OPS.exportPrice(city, a.g), city.g, LOG.CARRIER[a.carrier] ? a.carrier : 'ridge');
       if (action === 'whUpgrade') return LOG.upgrade(city, p, w);

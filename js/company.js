@@ -46,7 +46,7 @@ export function taskButton(l, t) {
 const MOOD = (m) => (m >= 75 ? ['Loyal', 'good'] : m >= 50 ? ['Satisfied', 'info'] : m >= 35 ? ['Unhappy', 'warn'] : ['About to leave', 'bad']);
 const STATUS = { new: ['Needs an answer', 'warn'], renegotiating: ['Counter-offer sent', 'info'], accepted: ['Accepted · deliver', 'good'], cancelled: ['Cancelled', 'bad'] };
 const STAY = { ...STATUS, accepted: ['Confirmed · arriving', 'good'] };
-const TAG = (od, cl) => od.vip ? `VIP · ${N(od.need || 1)}× supplies` : od.tag === 'rush' ? 'Rush +15%' : 'Bulk −8%';
+const TAG = (od, cl) => od.vip ? `VIP · ${N(od.need || 1)}× supplies` : od.tag === 'rush' ? 'Rush +15%' : od.tag === 'key' ? 'Key account +25%' : 'Bulk −8%';
 function orderCard(c, l, od, ro) {
   const o = l.ops, cl = O.clientById(o, od.cid), hotel = O.hosts(l), [sl, sc] = (hotel ? STAY : STATUS)[od.status] || [od.status, ''];
   let acts = '';

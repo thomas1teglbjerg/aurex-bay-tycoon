@@ -7,6 +7,8 @@
 //   status: open → shipped (carrier, or the seller delivered) | deliver (waiting for the seller) → shipped
 //           open → declined | withdrawn | expired;  deliver → lapsed (the seller never sent it: buyer refunded)
 import { GOODS, RECIPES, DEALS, CARRIERS, ROADS } from './content.js';
+import * as TAL from './talent.js';
+import { SIGNATURE as SG } from './content.js';
 import { freight } from './logistics.js';
 
 const r4 = (v) => Math.round(v * 10000) / 10000;
@@ -134,8 +136,10 @@ function close(city, d, status, ctx) {
 }
 function lapse(city, d, ctx, why) {
   if (d.npc) { d.paid = 0; close(city, d, 'lapsed', ctx); ctx.mail(d.from, { from: { n: ROADS.name, r: ROADS.role, k: 'city' }, subj: `Order cancelled: ${what(d)}`, body: `The concrete did not arrive by the date, so we found it elsewhere. Nothing is paid for this order.`, kind: 'bad' }); return; }
+  const pen = d.paid && TAL.hasId(city, d.to, 't-tomas') ? r4(d.paid * SG.tomas) : 0; // Tomás Silva's clause: the seller pays a penalty
+  if (pen && d.so) { ctx.debit(d.so, pen); ctx.credit(d.bo, pen); }
   if (d.paid) { ctx.credit(d.bo, d.paid); const bl = ctx.listing(d.blid); if (bl && bl.ops) { bl.ops.cur.sup -= d.paid - (d.fee || 0); bl.ops.cur.fr = (bl.ops.cur.fr || 0) - (d.fee || 0); } }
   d.paid = 0; close(city, d, 'lapsed', ctx);
-  const body = `${why} The deal for ${what(d)} is off: the buyer has the money back${d.stock ? '' : ' and the goods are back with the seller'}.`;
+  const body = `${why} The deal for ${what(d)} is off: the buyer has the money back${d.stock ? '' : ' and the goods are back with the seller'}.${pen ? ` Tomás Silva's contract clause: the seller pays the buyer ${Math.round(pen * 1000)} k on top.` : ''}`;
   [d.to, d.from].forEach((pid) => ctx.mail(pid, { from: { n: 'Sales desk', r: 'Your office', k: 'city' }, subj: `Deal off: ${what(d)}`, body, kind: 'bad' }));
 }

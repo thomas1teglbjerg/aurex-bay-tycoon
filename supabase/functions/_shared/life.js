@@ -2,7 +2,10 @@
 // Your own wallet (separate from the empire), homes as investments, and collections of art, wine,
 // watches and cars that gain or lose value over time. Collections and homes add up to Prestige,
 // which gives perks back in the business game. Pure functions over the city object, like the engine.
-import { HOMES, ROOMS, LIFESTYLES, SALARIES, TAX, LIFE, RARITY, PRESTIGE_TIERS, COLLECT_CATS, COLLECTIBLES, SETS, DINNER, VINTAGE, SIZES, CRAFT, CENTRAL, BANKS, CARS } from './content.js';
+import { HOMES, ROOMS, LIFESTYLES, SALARIES, TAX, LIFE, RARITY, PRESTIGE_TIERS, COLLECT_CATS, COLLECTIBLES, SETS, DINNER, VINTAGE, SIZES, CRAFT, CENTRAL, BANKS, CARS, SIGNATURE as SG } from './content.js';
+import * as TAL from './talent.js';
+// Jamal Reed's celebrity circle: +15 prestige for each year (started) he has been with you, at most +60
+const jamalPts = (city, p) => { if (!TAL.has(city, p, 't-jamal')) return 0; const s = city.talent['t-jamal']; return Math.min(SG.jamal.max, SG.jamal.pts * (1 + Math.floor(Math.max(0, city.m - (s.since || 0)) / 12))); };
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const r4 = (v) => Math.round(v * 10000) / 10000;
@@ -160,10 +163,11 @@ export function prestige(city, p) {
   const items = L.items.reduce((a, i) => { const c = ITEM[i.cid]; return a + (RARITY[c.rarity].pts + Math.sqrt(Math.max(0, instValue(city, p, i, sets))) * 10) * (i.lent && !i.loan ? 1.5 : 1) * (isDaily(p, i) ? CARS.daily.prest : 1); }, 0);
   const setPts = sets.reduce((a, s) => a + SETS[s].prestige, 0);
   const style = (LIFESTYLES.find((s) => s.id === L.style) || LIFESTYLES[0]).prestige;
-  const score = Math.round(home + items + setPts + style + (L.legacy || 0));
+  const jam = jamalPts(city, p);
+  const score = Math.round(home + items + setPts + style + (L.legacy || 0) + jam);
   let tier = 0; PRESTIGE_TIERS.forEach((t, i) => { if (score >= t.min) tier = i; });
   const next = PRESTIGE_TIERS[tier + 1];
-  return { score, tier, name: PRESTIGE_TIERS[tier].name, next: next ? next.min : null, nextName: next ? next.name : null, parts: { home: Math.round(home), items: Math.round(items), sets: setPts, lifestyle: style, legacy: Math.round(L.legacy || 0) }, sets };
+  return { score, tier, name: PRESTIGE_TIERS[tier].name, next: next ? next.min : null, nextName: next ? next.name : null, parts: { home: Math.round(home), items: Math.round(items), sets: setPts, lifestyle: style, legacy: Math.round(L.legacy || 0), ...(jam ? { circle: jam } : {}) }, sets };
 }
 export const tierOf = (city, p) => (p && p.life ? prestige(city, p).tier : 0);
 export function bankCut(city, p) { const b = p.life && p.life.bank; return b && b.until >= city.m ? b.cut : 0; }
@@ -265,8 +269,9 @@ function botMonthly(city, b, m) {
 export function weekStep(city, wk, ctx) {
   ensure(city); const m = city.m;
   city.life.lots.forEach((lot) => {
-    if (rand() > 0.55) return;
-    const val = itemValue(city, lot.cid), c = ITEM[lot.cid];
+    const jam = lot.seller && TAL.hasId(city, lot.seller, 't-jamal'); // Jamal Reed brings the bidders
+    if (rand() > (jam ? SG.jamal.bid : 0.55)) return;
+    const val = itemValue(city, lot.cid) * (jam ? SG.jamal.cap : 1), c = ITEM[lot.cid];
     const bots = Object.values(city.players).filter((p) => p.bot && p.id !== lot.seller); if (!bots.length) return;
     const cur = lot.high || lot.est * LIFE.reserve * 0.95, cap = val * (1.05 + rand() * 0.25), next = r4(cur * (1.04 + rand() * 0.08));
     if (next > cap) return;

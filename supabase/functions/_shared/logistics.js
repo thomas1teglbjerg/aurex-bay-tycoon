@@ -3,6 +3,9 @@
 // trucks then carry them to your companies, taking longer the farther they drive.
 import { GOODS, RECIPES, WAREHOUSE_SITES, LOGISTICS, CONFIG, SIZES, CARRIERS, MAP } from './content.js';
 import { unbuilt, plotPrice } from './build.js';
+import * as TAL from './talent.js';
+import { SIGNATURE as SG } from './content.js';
+const quick = (city, pid) => (TAL.hasId(city, pid, 'mack') ? SG.mack : 1); // Mack Brennan's own wheels
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const uid = (p) => p + Math.random().toString(36).slice(2, 9);
@@ -26,11 +29,12 @@ export function freight(cid, value, qty, route, siteId) {
 // books a shipment with a carrier: the promised ETA, and what will really happen (delay, damage) is decided now
 export function book(city, o) {
   const c = CARRIER[o.carrier] || CARRIER.ridge, pt = c.partner && c.partner.site === o.siteId ? c.partner : null;
-  const q = freight(c.id, o.value || 0, o.qty, o.route, o.siteId);
+  const q = freight(c.id, o.value || 0, o.qty, o.route, o.siteId), sam = TAL.hasId(city, o.owner, 't-sam'); // Sam Okoye: insured, Bolt cheaper
+  if (sam && c.id === 'bolt') q.cost = Math.round(q.cost * SG.sam.bolt * 10000) / 10000;
   const days = Math.round(between([q.minDays, q.maxDays]) * 10) / 10;
   const delayP = pt && pt.delay !== undefined ? pt.delay : c.delay;
   const late = rnd() < delayP ? Math.round(between(c.delayDays) * 10) / 10 : 0;
-  const dmg = rnd() < c.dmgChance ? Math.round(between(c.dmg) * 100) / 100 : 0;
+  const dmg = !sam && rnd() < c.dmgChance ? Math.round(between(c.dmg) * 100) / 100 : 0;
   const sh = ship(city, { g: o.g, qty: o.qty, from: o.from, to: o.to, owner: o.owner, departG: o.gNow, etaG: o.gNow + days * DAY, arriveG: o.gNow + (days + late) * DAY, mode: c.mode, carrier: c.id, freight: q.cost, value: o.value || 0, route: o.route, dmg, pay: o.pay || 0 });
   return { sh, freight: q.cost, days, eta: days };
 }
@@ -104,7 +108,7 @@ export function dispatch(city, p, w, l, g, qty, gNow) {
   qty = Math.min(Math.round(qty), Math.floor(w.stock[g] || 0)); if (qty < 1) return { ok: false, msg: 'Nothing of that in stock.' };
   { const y = RECIPES[l.type].yard; if (y && y[g] != null) { const room = Math.floor(y[g] - ((l.ops && l.ops.inv[g]) || 0) - onTheWay(city, l, g)); if (room < 1) return { ok: false, msg: `The yard is full: it holds ${y[g]} ${GOODS[g].unit}.` }; qty = Math.min(qty, room); } }
   w.stock[g] -= qty; if (w.stock[g] < 0.5) delete w.stock[g];
-  const days = truckDays(SITE[w.id], l);
+  const days = Math.round(truckDays(SITE[w.id], l) * quick(city, p.id) * 10) / 10;
   ship(city, { g, qty, from: { k: 'w', id: w.id }, to: { k: 'l', id: l.id }, owner: p.id, departG: gNow, arriveG: gNow + days * DAY, mode: 'truck' });
   return { ok: true, msg: `Truck on the way: ${qty} ${GOODS[g].unit}, arrives in ${days} game days.`, days };
 }
@@ -122,7 +126,7 @@ export function upgrade(city, p, w) {
   p.cash -= c; w.level++; return { ok: true, msg: `Expanded to level ${w.level}: room for ${capacityOf(w)} units.` };
 }
 // your own truck between two of your companies, or a company and your warehouse (stock moves, no money)
-export function truckMove(city, o) { return ship(city, { g: o.g, qty: o.qty, from: o.from, to: o.to, owner: o.owner, by: o.by, departG: o.gNow, arriveG: o.gNow + o.days * DAY, mode: 'truck', move: true }); }
+export function truckMove(city, o) { return ship(city, { g: o.g, qty: o.qty, from: o.from, to: o.to, owner: o.owner, by: o.by, departG: o.gNow, arriveG: o.gNow + o.days * quick(city, o.by || o.owner) * DAY, mode: 'truck', move: true }); }
 export const roomIn = (city, w) => Math.max(0, capacityOf(w) - stored(w) - inbound(city, w));
 // supplies a company needs that are not already on a truck to it
 export function onTheWay(city, l, g) { return city.shipments.filter((s) => s.to.k === 'l' && s.to.id === l.id && s.g === g).reduce((a, s) => a + s.qty, 0); }
