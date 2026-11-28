@@ -1066,24 +1066,24 @@ export const DINNER = {
 // Every specialist is a real person who can work for one tycoon at a time. kind = the role (see STAFF);
 // a tycoon can hold one specialist per role. rating 1–5 sets salary, transfer value and how strong they are as a head.
 export const TALENT = [
-  { id: 'michael', kind: 'michael', name: 'Michael Turner', rating: 3, img: true }, { id: 't-priya', kind: 'michael', name: 'Priya Shah', rating: 4 }, { id: 't-henrik', kind: 'michael', name: 'Henrik Vos', rating: 2 },
-  { id: 'anika', kind: 'anika', name: 'Anika Rao', rating: 3, img: true }, { id: 't-diego', kind: 'anika', name: 'Diego Alvarez', rating: 5 }, { id: 't-mei', kind: 'anika', name: 'Mei Lin', rating: 2 },
-  { id: 'sofia', kind: 'sofia', name: 'Sofia Lindström', rating: 3, img: true }, { id: 't-jamal', kind: 'sofia', name: 'Jamal Reed', rating: 4, img: true }, { id: 't-clara', kind: 'sofia', name: 'Clara Novak', rating: 2 },
-  { id: 'robert', kind: 'robert', name: 'Robert Hayes', rating: 3, img: true }, { id: 't-ingrid', kind: 'robert', name: 'Ingrid Falk', rating: 4 }, { id: 't-tomas', kind: 'robert', name: 'Tomás Silva', rating: 2 },
-  { id: 'emily', kind: 'emily', name: 'Emily Carter', rating: 3, img: true }, { id: 't-yara', kind: 'emily', name: 'Yara Haddad', rating: 4 }, { id: 't-noah', kind: 'emily', name: 'Noah Brooks', rating: 2, img: true },
-  { id: 'carlos', kind: 'carlos', name: 'Carlos Mendoza', rating: 4, img: true }, { id: 'mack', kind: 'carlos', name: 'Mack Brennan', rating: 1, img: true, starter: true, role: 'Logistics Operator', pay: 0.6 }, { id: 't-olga', kind: 'carlos', name: 'Olga Petrova', rating: 3 }, { id: 't-sam', kind: 'carlos', name: 'Sam Okoye', rating: 2 },
-  { id: 'marco', kind: 'marco', name: 'Marco Vitale', rating: 2, img: true, starter: true }, { id: 't-dana', kind: 'marco', name: 'Dana Kowalski', rating: 3 }, { id: 't-viktor', kind: 'marco', name: 'Viktor Hale', rating: 4 },
-  { id: 'rohan', kind: 'jason', name: 'Rohan Mehta', rating: 3, img: true, role: 'Sales Executive', pay: 1.1,
+  { id: 'michael', type: 'earner', kind: 'michael', name: 'Michael Turner', rating: 3, img: true }, { id: 't-priya', type: 'changer', yk: 0.2, sig: ['Hedge Fund Instinct', 'Mails you every week which share will move most by next week’s close, and which way. Your share trades do not move the price.'], kind: 'michael', name: 'Priya Shah', rating: 4 }, { id: 't-henrik', type: 'balanced', sig: ['Hard Bargainer', 'Talks every private bank down: your new business loans cost 0.5 points less.'], kind: 'michael', name: 'Henrik Vos', rating: 2 },
+  { id: 'anika', type: 'earner', kind: 'anika', name: 'Anika Rao', rating: 3, img: true }, { id: 't-diego', type: 'changer', yk: 0.2, sig: ['Patent', 'When research in the company he heads reaches a new technology level, you patent it for 2 years: every other company of that type in the city pays you 0.2 M × its size a year in licences.'], kind: 'anika', name: 'Diego Alvarez', rating: 5 }, { id: 't-mei', type: 'balanced', sig: ['Threat Intel', 'Catches one rival move against you each quarter before it lands (price war, a stolen order, a Gazette story, a bid for your people or companies) and tells you who tried.'], kind: 'anika', name: 'Mei Lin', rating: 2 },
+  { id: 'sofia', type: 'earner', kind: 'sofia', name: 'Sofia Lindström', rating: 3, img: true }, { id: 't-jamal', type: 'changer', yk: 0.3, sig: ['Celebrity Circle', '+15 prestige for every year he has been with you (up to +60). Your auction lots get bids more often and go higher, and product ad campaigns lift a piece’s value twice as much.'], kind: 'sofia', name: 'Jamal Reed', rating: 4, img: true }, { id: 't-clara', type: 'balanced', sig: ['Damage Control', 'Bad happenings in the company she heads do half the damage, and when a rival pays for a Gazette story about it, the paper prints her denial instead.'], kind: 'sofia', name: 'Clara Novak', rating: 2 },
+  { id: 'robert', type: 'earner', kind: 'robert', name: 'Robert Hayes', rating: 3, img: true }, { id: 't-ingrid', type: 'changer', yk: 0.2, sig: ['Takeover Lawyer', 'While she is on your team, no hostile bid can be made for your companies. When you bid hostile yourself, the board takes bids from 65% instead of 80%.'], kind: 'robert', name: 'Ingrid Falk', rating: 4 }, { id: 't-tomas', type: 'balanced', sig: ['Contract Clause', 'Clients always accept a +10% counter-offer in the company he heads. When a seller fails to deliver a deal to you, they pay you 15% on top of the refund.'], kind: 'robert', name: 'Tomás Silva', rating: 2 },
+  { id: 'emily', type: 'earner', kind: 'emily', name: 'Emily Carter', rating: 3, img: true }, { id: 't-yara', type: 'changer', yk: 0.3, sig: ['Culture Keeper', 'Your whole team builds up 30% less stress and boredom, and nobody hands in their notice unless they are truly miserable. Rivals must offer 25% over value to talk to your people.'], kind: 'emily', name: 'Yara Haddad', rating: 4 }, { id: 't-noah', type: 'balanced', sig: ['Mentor', 'Specialists of 3★ and below on your team gain experience twice as fast, so they grow into stars (and are worth more).'], kind: 'emily', name: 'Noah Brooks', rating: 2, img: true },
+  { id: 'carlos', type: 'earner', kind: 'carlos', name: 'Carlos Mendoza', rating: 4, img: true }, { id: 'mack', type: 'balanced', sig: ['Own Wheels', 'Your own trucks (Move and warehouse supply runs) arrive 30% sooner.'], kind: 'carlos', name: 'Mack Brennan', rating: 1, img: true, starter: true, role: 'Logistics Operator', pay: 0.6 }, { id: 't-olga', type: 'changer', yk: 0.3, sig: ['Forward Contracts', 'Every quarter she offers to fix the import price of one supply you use for 3 months, for all your companies. Smart before an oil shock, costly if prices fall.'], kind: 'carlos', name: 'Olga Petrova', rating: 3 }, { id: 't-sam', type: 'balanced', sig: ['Freight Broker', 'Every shipment you book is insured: nothing arrives damaged. Bolt Air costs you 25% less.'], kind: 'carlos', name: 'Sam Okoye', rating: 2 },
+  { id: 'marco', type: 'earner', kind: 'marco', name: 'Marco Vitale', rating: 2, img: true, starter: true }, { id: 't-dana', type: 'balanced', sig: ['Lean Builder', 'The company she heads never wears down and renovates 30% cheaper. At a construction company she adds +15% to every crane task score.'], kind: 'marco', name: 'Dana Kowalski', rating: 3 }, { id: 't-viktor', type: 'changer', yk: 0.2, sig: ['Turnaround', 'Put him in charge of a struggling company (condition under 60, or a loss last month) and it earns +25% YPI for a year. While he leads, a run-down company gets back up to 70% condition by itself, 4 points a month.'], kind: 'marco', name: 'Viktor Hale', rating: 4 },
+  { id: 'rohan', type: 'balanced', kind: 'jason', name: 'Rohan Mehta', rating: 3, img: true, role: 'Sales Executive', pay: 1.1,
     bio: 'Top seller at Kazen Motors three years running. Remembers every customer’s name, their kids’ names and what they drove in 2009. Has never met a deal he could not close.',
     passive: ['Can Sell Anything', 'Customer demand +15% in the company where he heads Sales, and +1 M YPI at a car dealership.'] },
-  { id: 'dario', kind: 'marco', name: 'Dario Russo', rating: 4, img: true, role: 'General Manager', pay: 2,
+  { id: 'dario', type: 'balanced', kind: 'marco', name: 'Dario Russo', rating: 4, img: true, role: 'General Manager', pay: 2,
     bio: 'Turned around two failing dealerships in the last downturn. Calm, demanding and allergic to excuses. When the market drops, his numbers do not.',
     passive: ['Steady Hand', 'Recessions and crises never cut customer demand in the company where he heads Operations.'] },
-  { id: 'jason', kind: 'jason', name: 'Jason Miller', rating: 3, img: true }, { id: 't-elena', kind: 'jason', name: 'Elena Rossi', rating: 5, img: true }, { id: 't-kofi', kind: 'jason', name: 'Kofi Mensah', rating: 2 },
-  { id: 'laurent', kind: 'marco', name: 'Laurent Beaumont', rating: 5, img: true, role: 'Master Sommelier', pay: 1.8,
+  { id: 'jason', type: 'earner', kind: 'jason', name: 'Jason Miller', rating: 3, img: true }, { id: 't-elena', type: 'changer', yk: 0.3, sig: ['Key Account', 'Once a quarter she lands a big client for the company she heads: one order three times the usual size at a 25% higher price. Answer it like any order.'], kind: 'jason', name: 'Elena Rossi', rating: 5, img: true }, { id: 't-kofi', type: 'balanced', sig: ['Market Trader', 'Supplies the company he heads sells on the city market fetch 10% more.'], kind: 'jason', name: 'Kofi Mensah', rating: 2 },
+  { id: 'laurent', type: 'balanced', kind: 'marco', name: 'Laurent Beaumont', rating: 5, img: true, role: 'Master Sommelier', pay: 1.8,
     bio: 'Forty harvests in Crown Hills. Names the vintage, the slope and the weather that year from one sip, and has sent back wine at every five-star table in the bay.',
     passive: ['Grand Palate', 'At a hotel, restaurant or vineyard where he heads Operations: +1 M YPI. At a vineyard: +15% chance of a collectible vintage and +20% chance it comes out one rarity higher.'] },
-  { id: 'elise', kind: 'jason', name: 'Elise Marchand', rating: 4, img: true, role: 'Sommelier', pay: 1.4,
+  { id: 'elise', type: 'balanced', kind: 'jason', name: 'Elise Marchand', rating: 4, img: true, role: 'Sommelier', pay: 1.4,
     bio: 'Grew up between the barrels at Crown Hills. Runs the wine list at the best tables in Aurex Bay and has the case sold before the cork is out.',
     passive: ['Perfect Pairing', 'At a hotel, restaurant or vineyard where she heads Sales: customer demand +12% and +0.5 M YPI. At a vineyard: +10% vintage chance and +10% rarity chance.'] }
 ];
@@ -1093,6 +1093,26 @@ export const SOMMELIER = {
   types: ['hotel', 'restaurant', 'vineyard'],
   laurent: { ypi: 1, demand: 1, chance: 0.15, bump: 0.2 },
   elise: { ypi: 0.5, demand: 1.12, chance: 0.1, bump: 0.1 }
+};
+// What kind of specialist someone is: ypi = share of the leadership YPI (TAL.headYpi) they add as a head (a person's own yk wins),
+// pay = salary ask factor. Earners make money, Game changers bring a signature (sig on the person, rules in signature.js).
+export const TALENT_TYPES = {
+  earner: { name: 'Earner', ypi: 1.2, pay: 1.1, note: 'More leadership YPI than anyone, no signature.' },
+  balanced: { name: 'Balanced', ypi: 0.6, pay: 1, note: 'Some leadership YPI plus a signature of their own.' },
+  changer: { name: 'Game changer', ypi: 0.25, pay: 0.85, note: 'Little YPI, but a signature that changes how you play.' }
+};
+// numbers for the signatures (signature.js and the places that read them)
+export const SIGNATURE = {
+  henrik: 0.5, ingrid: 0.65, kofi: 1.1, mack: 0.7, clara: 0.5, tomas: 0.15,
+  patent: { pay: 0.2, months: 24 },
+  yara: { load: 0.7, quit: 12, poach: 1.25 },
+  noah: { xp: 2, upTo: 3 },
+  olga: { months: 3 },
+  sam: { bolt: 0.75 },
+  dana: { reno: 0.7, crane: 0.15 },
+  viktor: { ypi: 0.25, months: 12, below: 60, upTo: 70, cond: 4 },
+  elena: { size: 3, price: 1.25 },
+  jamal: { pts: 15, max: 60, lift: 2, bid: 0.8, cap: 1.1 }
 };
 export const TALENT_TITLE = ['Junior', 'Associate', '', 'Senior', 'Star'];
 // salary ask per year = base[kind] × mult[rating]; signing fee for free agents = fee × mult

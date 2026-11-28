@@ -3,6 +3,8 @@
 // company makes or the owner holds, with a line of copy in the tone the player picks.
 import { TYPES, SIZES, AD, AD_NOUN, AD_CATS, AD_COPY } from './content.js';
 import * as LIFE from './life.js';
+import * as TAL from './talent.js';
+import { SIGNATURE as SG } from './content.js';
 import { roleOn, selfLv, hasSp } from './ops.js';
 import { rate as paperRate } from './gazette.js';
 
@@ -78,7 +80,7 @@ export function weekStep(city, g, ctx) {
     const k = strength(l), o = l.ops;
     ad.views += Math.round((600 + rand() * 500) * SIZES[l.size].mult * k);
     if (ad.kind === 'co') { o.customers = Math.max(20, Math.min(400, o.customers * (1 + AD.cust * k))); o.rep = Math.max(0, Math.min(100, o.rep + AD.rep * k)); }
-    else if (city.life && city.life.items[ad.cid]) { const st = city.life.items[ad.cid]; st.f = r4(st.f * (1 + AD.lift * k)); }
+    else if (city.life && city.life.items[ad.cid]) { const st = city.life.items[ad.cid]; st.f = r4(st.f * (1 + AD.lift * k * (l.owner && TAL.hasId(city, l.owner.id, 't-jamal') ? SG.jamal.lift : 1))); } // Jamal Reed doubles a product campaign
   });
   city.ads.filter((ad) => ad.until <= g + 1e-9).forEach((ad) => {
     const l = city.listings.find((x) => x.id === ad.lid); if (!l || !l.owner || ad.bot) return; // dropped campaigns and bots get no report

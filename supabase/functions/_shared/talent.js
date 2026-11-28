@@ -2,7 +2,7 @@
 // Each specialist is one person who works for one tycoon at a time, on a contract with a salary and an end date.
 // They get stressed when they carry too much, bored without new challenges, and unhappy when underpaid.
 // Unhappy specialists hand in their notice. Rivals can scout them and bid for them, like athletes.
-import { STAFF, TALENT, TALENT_TITLE, TALENT_RULES as R, SIZES, DEPTS } from './content.js';
+import { STAFF, TALENT, TALENT_TITLE, TALENT_RULES as R, SIZES, DEPTS, TALENT_TYPES, SIGNATURE as SG } from './content.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const r4 = (v) => Math.round(v * 10000) / 10000;
@@ -58,13 +58,22 @@ export function seedBots(city) {
 // ---------------------------------------------------------------- numbers
 export const st = (city, tid) => city.talent[tid];
 export const title = (city, tid) => { const t = PERSON[tid], r = st(city, tid).rating; return `${TALENT_TITLE[r - 1] ? TALENT_TITLE[r - 1] + ' ' : ''}${(t.role || ROLE[t.kind].role).replace(/^(Junior|Senior) /, '')}`; };
-export function ask(city, tid) { const t = PERSON[tid], s = st(city, tid); return r2(R.base[t.kind] * (t.pay || 1) * R.mult[s.rating - 1] * (1 + Math.min(0.3, s.xp / 200))); }
+export function ask(city, tid) { const t = PERSON[tid], s = st(city, tid); return r2(R.base[t.kind] * (t.pay || 1) * typeOf(tid).pay * R.mult[s.rating - 1] * (1 + Math.min(0.3, s.xp / 200))); }
 export function signFee(city, p, tid) { const t = PERSON[tid]; return r2(Math.max(0.2, ROLE[t.kind].cost * 0.6 * (t.pay || 1) * R.feeMult[st(city, tid).rating - 1] - (p && hasKind(p, 'emily') ? 0.5 : 0))); }
 export const yearsLeft = (city, tid) => { const s = st(city, tid); return s.until == null ? 0 : Math.max(0, (s.until - city.m) / 12); };
 // what a club would want to let them go: more for long contracts and stars, less when the specialist is unhappy
 export function value(city, tid) { const s = st(city, tid); if (!s.owner) return 0; return r2(ask(city, tid) * (1.2 + yearsLeft(city, tid) * 1.1) * (s.sat < 40 ? 0.65 : s.sat < 60 ? 0.85 : 1)); }
 export const headBonus = (rating) => r2(0.25 + 0.085 * rating); // automation a head adds to their department
 export const headYpi = (rating) => r2(0.3 + 0.3 * rating); // extra YPI (× company size) in the company a specialist leads
+// Earner / Balanced / Game changer (TALENT_TYPES): the share of headYpi a person adds, and their signature (sig, rules in signature.js)
+export const typeOf = (tid) => TALENT_TYPES[(PERSON[tid] && PERSON[tid].type) || 'balanced'];
+export const ypiK = (tid) => { const t = PERSON[tid]; return t ? (t.yk ?? typeOf(tid).ypi) : 1; };
+export const sigOf = (tid) => (PERSON[tid] && PERSON[tid].sig) || null;
+// this employer (a tycoon or a coop, by id) has this specialist working for them now (not on leave)
+export function hasId(city, id, tid) { const t = PERSON[tid], s = city && city.talent && city.talent[tid]; return !!(t && s && id != null && s.owner === id && s.leave == null); }
+export const has = (city, p, tid) => !!p && hasId(city, p.id, tid);
+// this specialist heads a department of this company
+export function leads(city, l, tid) { const o = l && l.ops, s = city && city.talent && city.talent[tid]; if (!o || o.managed || !s || s.leave != null || !s.owner) return false; return Object.values(o.depts || {}).some((d) => d && d.head && d.head !== 'self' && d.who === tid); }
 export const hasKind = (p, kind) => (p.staff || []).includes(kind);
 export const teamOf = (city, p) => Object.values(p.team || {}).filter((tid) => st(city, tid) && st(city, tid).owner === p.id);
 export const salaries = (city, p) => teamOf(city, p).reduce((a, tid) => a + st(city, tid).salary, 0);
@@ -141,7 +150,7 @@ export function monthStep(city, m, ctx) {
   TALENT.forEach((t) => {
     const s = st(city, t.id), p = s.owner ? who(city, s.owner) : null;
     if (!p) { s.stress = Math.max(5, s.stress - 10); s.boredom = Math.min(60, s.boredom + 2); s.sat = 70; return; }
-    const human = !p.bot, away = human && ctx.inactive(p);
+    const human = !p.bot, away = human && ctx.inactive(p), calm = has(city, p, 't-yara') ? SG.yara.load : 1;
     // back from burnout leave
     if (s.leave != null) { s.stress = Math.max(10, s.stress - 25); if (m >= s.leave) { s.leave = null; if (!p.staff.includes(t.kind)) p.staff.push(t.kind); if (human) tell(city, ctx, p, t, 'good', 'I am back', 'Back from leave and properly rested. Ready to get going again.', null, `${t.name} is back from leave`, 'Rested and ready to work.'); } return; }
     const a = human ? p.assign && p.assign[t.kind] : { lid: true };
@@ -150,10 +159,10 @@ export function monthStep(city, m, ctx) {
     let load = a ? 1 : 0.25;
     if (l) { load *= l.size === 'L' ? 1.35 : l.size === 'S' ? 0.8 : 1; const dept = DEPT_OF[t.kind], d = l.ops && l.ops.depts[dept]; if (d && ctx.automationWithout(l, dept) < 0.5) load += 0.45; }
     if (p.bot) load = 0.7 + rand() * 0.4;
-    s.stress = clamp(s.stress + load * (R.stressBase + 4) - 5 + (rand() - 0.5) * 2);
-    s.boredom = clamp(s.boredom + (a ? R.boredomHead : R.boredomIdle) + (rand() - 0.5) * 2);
+    s.stress = clamp(s.stress + load * (R.stressBase + 4) * calm - 5 + (rand() - 0.5) * 2);
+    s.boredom = clamp(s.boredom + (a ? R.boredomHead : R.boredomIdle) * calm + (rand() - 0.5) * 2);
     if (p.bot && rand() < 0.15) { s.boredom = Math.max(0, s.boredom - 35); s.stress = Math.max(0, s.stress - 25); }
-    if (a) s.xp += 1;
+    if (a) s.xp += t.id !== 't-noah' && s.rating <= SG.noah.upTo && has(city, p, 't-noah') ? SG.noah.xp : 1; // Noah Brooks mentors the juniors
     if (s.xp >= R.xpPerRating * s.rating && s.rating < 5) { s.rating++; if (human) tell(city, ctx, p, t, 'good', 'A word about my role', `I have grown a lot in this job and people now call me a ${title(city, t.id).toLowerCase()}. I lead better than before, but my market value has gone up too: next time we talk contracts I will ask about ${ask(city, t.id)} M a year.`, null, `${t.name} grew into a ${title(city, t.id)}`, `Stronger as a head, but their market value and salary expectations rise too. They now ask ${ask(city, t.id)} M a year.`); }
     if (l && l.ops && l.ops.depts[DEPT_OF[t.kind]]) { l.ops.depts[DEPT_OF[t.kind]].hb = headBonus(s.rating); l.ops.depts[DEPT_OF[t.kind]].who = t.id; }
     // satisfaction moves toward pay, workload and challenge — and drops when nobody is there to lead
@@ -174,7 +183,7 @@ export function monthStep(city, m, ctx) {
     if (s.notice != null) {
       if (s.sat >= 42) { s.notice = null; if (human) tell(city, ctx, p, t, 'good', 'I am staying', 'Things are better now, so I withdraw my notice. Thank you for listening.', null, `${t.name} withdrew their notice`, 'They are happier now and will stay.'); }
       else if (m >= s.notice) { release(city, t.id, ctx, 'They served their notice and are now a free agent. Other tycoons can sign them.'); return; }
-    } else if (s.sat < R.quitBelow && !(s.lock > m) && rand() < (p.bot ? 0.15 : 0.45)) {
+    } else if (s.sat < (calm < 1 ? SG.yara.quit : R.quitBelow) && !(s.lock > m) && rand() < (p.bot ? 0.15 : 0.45)) {
       s.notice = m + R.notice; if (human) tell(city, ctx, p, t, 'bad', 'My notice', `I am handing in my notice. I am not happy here (satisfaction ${Math.round(s.sat)}), and I will leave in ${R.notice} months unless something changes: better pay, less work or a real challenge.`,
         [{ l: 'Pay a bonus', d: `${r2(s.salary * 0.25)} M. Satisfaction +10.`, act: ['tBonus', { tid: t.id }] }, { l: 'Raise their salary 15%', d: `${r2(s.salary * 1.15)} M a year from now on.`, act: ['tSalary', { tid: t.id, salary: r2(s.salary * 1.15) }] }, { l: 'Let them go', d: 'They leave when the notice runs out.', safe: true }], `${t.name} handed in their notice`, `Satisfaction ${Math.round(s.sat)}. They leave in ${R.notice} months unless things improve: raise their pay, cut their workload or give them a challenge.`);
     }
@@ -230,6 +239,7 @@ function offer(city, p, tid, fee, salary, years, ctx) {
   if (locked(city, tid)) return err(`${t.name} is on a fixed contract and cannot move.`);
   if (p.team[t.kind]) return err(`You already have a ${ROLE[t.kind].role}. Release or sell them first.`);
   { const g = ctx.gate && ctx.gate(tid); if (g) return err(g); }
+  if (has(city, owner, 't-yara') && tid !== 't-yara' && fee < value(city, tid) * SG.yara.poach - 1e-9) return err(`${t.name} is loyal to ${owner.name}'s team. They only listen to a fee of at least ${r2(value(city, tid) * SG.yara.poach)} M.`);
   const wa = willAccept(city, tid, salary, true); if (!wa.ok) return err(`${t.name} wants at least ${wa.need} M a year to move.`);
   if (p.cash < fee) return err(`You need ${fee} M in cash for the fee.`);
   if (owner.bot) {

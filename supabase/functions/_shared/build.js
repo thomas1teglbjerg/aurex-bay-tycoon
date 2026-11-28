@@ -12,6 +12,8 @@
 //            c: { by: lid | 'city', price, held, paid, g, due, weeks } | null, q: [scores], taskDue }
 // The engine hands in what it needs through ctx (no import of engine.js or ops.js here).
 import { BUILD, GOODS, RECIPES, TYPES, SIZES, WAREHOUSE_SITES } from './content.js';
+import * as TAL from './talent.js';
+import { SIGNATURE as SG } from './content.js';
 // Warehouses (city.warehouses, logistics.js) are built the same way. A warehouse has no type or size of its own:
 // its size follows its price and its fit-out is steel racking. w.owner is a player id, not { k, id }.
 const WSITE = Object.fromEntries(WAREHOUSE_SITES.map((w) => [w.id, w]));
@@ -233,6 +235,8 @@ export function monthStep(city, m, ctx) {
     if (!l.owner) { if (l.freeSince == null) l.freeSince = m; if (m - l.freeSince >= B.decay.idle) c -= B.decay.free; }
     else if (ctx.away(l)) c -= B.decay.away;
     if (l.site && l.site.kind === 'reno') c = was; // under renovation: no more wear
+    if (TAL.leads(city, l, 't-dana')) c = Math.max(c, was); // Dana Kowalski keeps it in shape
+    if (TAL.leads(city, l, 't-viktor') && c < SG.viktor.upTo) c = Math.min(SG.viktor.upTo, Math.max(c, was) + SG.viktor.cond); // Viktor Hale's turnaround
     l.cond = Math.max(0, Math.round(c * 10) / 10);
     if (l.owner && was >= B.cond.poor && l.cond < B.cond.poor) ctx.notify(l, `${ctx.name(l)} is in poor repair`, `Condition ${Math.round(l.cond)}%. It earns ${Math.round((1 - B.condMult.poor) * 100)}% less until it is renovated.`, 'bad');
     if (l.owner && was >= B.cond.ruin && l.cond < B.cond.ruin) ctx.notify(l, `${ctx.name(l)} is a ruin`, 'It stopped working. Renovate it to open again.', 'bad');
@@ -248,7 +252,7 @@ export function act(city, p, action, a, ctx) {
     if (!own || isWh(l)) return err('You do not run this company.');
     if (l.site) return err('Work is already planned here.'); if (l.upgrade) return err('An upgrade is running.');
     if (cond(l) >= B.renoBelow) return err(`Nothing to renovate yet: condition ${Math.round(cond(l))}%.`);
-    l.site = newSite(l, 'reno', B.reno[0] + B.reno[1] * (1 - cond(l) / 100));
+    l.site = newSite(l, 'reno', (B.reno[0] + B.reno[1] * (1 - cond(l) / 100)) * (TAL.leads(city, l, 't-dana') ? SG.dana.reno : 1));
     return ok('Renovation planned. Ask builders for bids or hire the city crew.');
   }
   const s = l.site; if (!s) return err('No building work here.');
@@ -325,7 +329,7 @@ export function act(city, p, action, a, ctx) {
     }
     case 'siteTask': {
       if (s.st !== 'task' || !builderRun) return err('No crane task is waiting for you here.');
-      const score = Math.max(0, Math.min(1, num(a.score)));
+      const score = Math.max(0, Math.min(1, num(a.score) + (TAL.leads(city, ctx.listing(s.c.by), 't-dana') ? SG.dana.crane : 0))); // Dana Kowalski at the builder
       endPhase(city, l, ctx, score, false);
       return ok(`${Math.round(score * 100)}%: ${score >= B.fast ? 'a clean lift. The next phase is a week shorter.' : score >= 0.5 ? 'good work.' : 'it holds, but the developer noticed.'}`);
     }

@@ -5,6 +5,11 @@
 // exactly as well as their departments are staffed — or as attentive as the owner is.
 import { TYPES, SIZES, GOODS, RECIPES, DEPTS, DEPT_DEFAULTS, SMALL_SKIP, WORKER, MARKET_KIND, CLIENT_RULES, CLIENT_NAMES, DISTRICTS, VIP_GUESTS, DEPT_LOOK, SCENE_LOOK, INTERACTIONS, SOMMELIER, PRESTIGE } from './content.js';
 import * as BLD from './build.js';
+import * as TAL from './talent.js';
+import * as SIG from './signature.js';
+import { SIGNATURE as SG } from './content.js';
+// the import price a company's owner pays: Olga Petrova's fixed price when one runs (signature.js)
+const impFor = (city, owner, g) => (owner && SIG.lockOf(city, owner.id, g)) ?? importPrice(city, g);
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const r4 = (v) => Math.round(v * 10000) / 10000;
@@ -245,7 +250,7 @@ export function listedQty(city, g) { return city.book.filter((o) => o.g === g).r
 // buy qty of good g for a buyer company; returns { qty, cost, imported }
 export function buyGoods(city, ctx, buyerL, g, qty, policy, opts) {
   ensureMarket(city);
-  const mk = city.market[g], imp = importPrice(city, g), owner = buyerL.owner;
+  const mk = city.market[g], owner = buyerL.owner, imp = impFor(city, owner, g);
   let left = qty, cost = 0, fromBook = 0, bookCost = 0, sellerL = null;
   if (policy !== 'import') {
     let offers = offersFor(city, g).filter((o) => o.price <= imp);
@@ -254,8 +259,9 @@ export function buyGoods(city, ctx, buyerL, g, qty, policy, opts) {
       if (left <= 0.001) break;
       const q = Math.min(left, o.qty), v = q * o.price;
       o.qty -= q; left -= q; cost += v; fromBook += q; bookCost += v; if (!sellerL) sellerL = o.lid;
-      ctx.credit(city, o.seller, v);
-      const sl = city.listings.find((x) => x.id === o.lid); if (sl && sl.ops) sl.ops.cur.goods += v;
+      const sl = city.listings.find((x) => x.id === o.lid), kofi = sl && TAL.leads(city, sl, 't-kofi') ? v * (SG.kofi - 1) : 0; // Kofi Mensah gets 10% more for what his company sells
+      ctx.credit(city, o.seller, v + kofi);
+      if (sl && sl.ops) sl.ops.cur.goods += v + kofi;
     }
     city.book = city.book.filter((o) => o.qty > 0.001);
   }
@@ -372,7 +378,7 @@ export function produce(city, ctx, l, m) {
   } else o.morale = 70;
   // research
   if (o.depts.rnd && !o.managed) { const b = { off: 0, low: 10, high: 25 }[setting(l, 'rnd', 'budget')]; o.rp += b * (0.5 + 0.5 * automation(l, 'rnd')) * (roleOn(o.depts.rnd) ? 1.5 : 1) * (selfLv(l, 'rnd') >= 6 ? 1.2 : 1) * (hasSp(l, 'architect') ? 1.25 : 1); }
-  const tech = Math.min(5, Math.floor(o.rp / 100)); if (tech > o.tech) { o.tech = tech; ctx.notify(city, l, `R&D breakthrough at ${TYPES[l.type].name}`, `Technology level ${tech}: better quality, higher price and demand.`, 'good'); }
+  const tech = Math.min(5, Math.floor(o.rp / 100)); if (tech > o.tech) { o.tech = tech; ctx.notify(city, l, `R&D breakthrough at ${TYPES[l.type].name}`, `Technology level ${tech}: better quality, higher price and demand.`, 'good'); if (TAL.leads(city, l, 't-diego')) SIG.patent(city, l, tech, { notify: (x, t, b, k) => ctx.notify(city, x, t, b, k), news: (t, b, k) => ctx.news(city, city.m, t, b, k) }); }
   // books
   o.booksPenalty = !o.managed && !!o.depts.finance && automation(l, 'finance') === 0 && o.booksM !== m - 1;
   if (!o.managed && !o.depts.finance) o.booksPenalty = false;
@@ -483,7 +489,7 @@ function orderMonth(city, ctx, l, m, dem, price, span = null) {
   // answers to counter-offers from last month
   o.orders.forEach((od) => {
     if (od.status !== 'renegotiating' || od.askM >= m) return;
-    const c = clientById(o, od.cid); const p = R.renegotiate + (c.mood - 50) / 120 - (od.ask - 1) * 2.2;
+    const c = clientById(o, od.cid); const p = od.ask <= 1.1 + 1e-9 && TAL.leads(city, l, 't-tomas') ? 1 : R.renegotiate + (c.mood - 50) / 120 - (od.ask - 1) * 2.2 + (TAL.leads(city, l, 't-tomas') ? SG.tomas : 0); // Tomás Silva's contract clause
     if (rand() < p) { od.unit = r4(od.unit * od.ask); recalc(city, l, od); od.status = 'accepted'; od.due = m + 2; c.mood -= 2; ctx.notify(city, l, `${c.name} accepted your counter-offer`, `${name}: ${od.units} units at ${r2(od.value)} M. Deliver within two months.`, 'good'); }
     else { od.status = 'cancelled'; od.reason = 'The client walked away after your counter-offer.'; c.mood -= 6; ctx.notify(city, l, `${c.name} cancelled after your counter-offer`, `${name}: an order worth ${r2(od.value)} M is gone.`, 'bad'); }
   });
@@ -612,6 +618,17 @@ export function vipBooking(city, ctx, l, pick) {
   const a = automation(l, 'sales'); if (a > 0) autoAnswer(o, od, a, m);
   return od;
 }
+// Elena Rossi lands a key account: one big order from the best client, three times the usual size at a higher price
+export function keyAccount(city, ctx, l) {
+  const o = l.ops; if (!o || o.managed || RECIPES[l.type] && RECIPES[l.type].manual) return null;
+  ensureClients(l); const cs = activeClients(o).sort((a, b) => b.weight - a.weight); if (!cs.length) return null;
+  if ((o.orders || []).some((od) => od.tag === 'key' && od.status === 'new')) return null;
+  const past = [...(o.orders || []), ...(o.done || [])].filter((od) => !od.vip && od.tag !== 'key').slice(-8), avg = past.length ? past.reduce((a, od) => a + od.units, 0) / past.length : baseCap(l) * 0.25;
+  const price = unitPrice(l, Math.max(0, ctx.listingYield(city, l, l.owner).trade)), c = cs[0];
+  const od = { id: uid('o'), cid: c.id, units: Math.max(1, Math.round(avg * SG.elena.size)), unit: r4(price * c.terms * SG.elena.price), m: city.m, tag: 'key', status: 'new' };
+  recalc(city, l, od); o.orders.push(od);
+  return od;
+}
 function deliverOrder(city, ctx, l, od, m) {
   const o = l.ops, c = clientById(o, od.cid);
   o.fg -= od.units; ctx.credit(city, l.owner, od.value); o.cur.b2c += od.value; o.cur.orders = (o.cur.orders || 0) + 1; o.cur.sold = (o.cur.sold || 0) + od.units;
@@ -646,7 +663,7 @@ export function orderAction(city, ctx, l, action, a = {}) {
 
 // ---------------------------------------------------------------- buying single supplies
 export function quote(city, l, g, qty, policy, cid) {
-  const imp = importPrice(city, g); let left = qty, cost = 0, fromBook = 0, bookCost = 0;
+  const imp = impFor(city, l.owner, g); let left = qty, cost = 0, fromBook = 0, bookCost = 0;
   if (policy !== 'import') {
     let offers = offersFor(city, g).filter((o) => o.price <= imp);
     if (policy === 'own') offers = offers.filter((o) => sameOwner(o.seller, l.owner)).concat(offers.filter((o) => !sameOwner(o.seller, l.owner)));
