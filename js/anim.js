@@ -1,7 +1,8 @@
 // Card animations. Every move is shown by comparing where each card was and where it is now,
 // so a new kind of move needs no code here.
-import { rankOf, isRed3, teamOf } from '../supabase/functions/_shared/engine.js';
+import { closedByDiscard } from '../supabase/functions/_shared/engine.js';
 
+export const CLOSE_TURN = 14; // degrees the closing card lies askew
 const app = document.getElementById('app'), fx = document.getElementById('fx');
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
@@ -51,6 +52,7 @@ export async function animate(prev, next, before, after, { me, face, cardWidth, 
   for (const [card, a] of from) if (a !== to.get(card)) list.push({ card, a, b: to.get(card) });
   if (!list.length) return;
   const mine = `hand-${me}`, open = place => place === mine || place === 'pile' || place.startsWith('meld');
+  const closing = closedByDiscard(next); // the last card lands face down and askew
   list.sort((x, y) => y.b.startsWith('meld') - x.b.startsWith('meld'));
 
   for (const name of new Set(list.map(f => f.b))) {
@@ -63,10 +65,11 @@ export async function animate(prev, next, before, after, { me, face, cardWidth, 
   let end = 0, start = 0;
   const step = list[0].a === 'stock' ? 550 : Math.min(130, 1000 / list.length);
   for (const { card, a, b } of list) {
-    const p = before.cards[card] || before.spots[a], q = (b === mine && after.cards[card]) || after.spots[b];
-    if (!p || !q) continue;
+    const p = before.cards[card] || before.spots[a], to = (b === mine && after.cards[card]) || after.spots[b];
+    if (!p || !to) continue;
+    const last = closing && b === 'pile', q = last ? { ...to, turn: CLOSE_TURN } : to;
     if (b === mine) app.querySelector(`[data-card="${card}"]`).style.visibility = 'hidden';
-    const up = open(a), down = open(b), flips = up !== down, lift = flips && a === 'stock';
+    const up = open(a), down = open(b) && !last, flips = up !== down, lift = flips && a === 'stock';
     const time = (lift ? 1300 : flips ? 950 : 750) * tempo, delay = start * tempo;
     fly(card, p, q, { up, flips, lift, time, delay, face, cardWidth });
     end = Math.max(end, delay + time);

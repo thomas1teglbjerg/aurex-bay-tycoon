@@ -49,8 +49,8 @@ h1, h2, p { margin: 0; }
 .plate { padding: 5px 14px; border-radius: 10px; background: var(--deep); border: 1px solid var(--line); text-align: center; line-height: 1.2; }
 .plate b, .plate span { display: block; white-space: nowrap; }
 .plate span { font-size: 13px; color: var(--soft); }
-.seat.on .plate { background: var(--sun); color: var(--ink); border-color: var(--sun); }
-.seat.on .plate span { color: var(--ink); }
+.seat.on .plate, .plate.me.on { background: var(--sun); color: var(--ink); border-color: var(--sun); }
+.seat.on .plate span, .plate.me.on span { color: var(--ink); }
 .backs { display: flex; --long: 58px; --short: 40px; }
 .backs i { flex: none; width: var(--short); height: var(--long); border-radius: 4px; background: url(../img/back-small.jpg) center / 100% 100%; box-shadow: 0 0 3px #000a; }
 .backs i + i { margin-left: calc(max(-1 * var(--short) + 3px, min(-22px, (var(--spread, 240px) - var(--short)) / var(--n) - var(--short)))); }
@@ -73,7 +73,6 @@ h1, h2, p { margin: 0; }
 .meld.canasta .front { background: var(--red); color: #fff; }
 .meld.canasta.mixed .front { background: var(--ink); }
 .meld.draft { outline: 2px dashed var(--sun); outline-offset: 2px; }
-button.meld.target { outline: 3px solid var(--sun); outline-offset: 1px; }
 
 .middle { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); column-gap: 14px; align-items: center; }
 .middle::before, .middle::after { content: ""; border-top: 1px solid var(--line); }
@@ -81,8 +80,9 @@ button.meld.target { outline: 3px solid var(--sun); outline-offset: 1px; }
 .error { position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); z-index: 2; width: max-content; max-width: 100%; padding: 8px 16px; border-radius: 10px; background: var(--sun); color: var(--ink); font-weight: 600; text-align: center; }
 .stack { display: grid; justify-items: center; min-width: 128px; }
 .slot { width: calc(var(--cw) + 12px); height: calc(var(--ch) + 12px); border: 2px solid var(--gold); border-radius: 14px; display: grid; place-items: center; }
+.slot > .card { grid-area: 1 / 1; }
+.slot .closing { box-shadow: 0 3px 9px #000a; }
 .slot:disabled { cursor: default; }
-.slot.live { box-shadow: 0 0 0 3px var(--sun), 0 0 22px #f2cf7366; }
 .stack .name { font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--gold); margin-top: 5px; white-space: nowrap; }
 .stack small { font-size: 13px; color: var(--soft); line-height: 1.2; }
 
@@ -101,7 +101,9 @@ button.meld.target { outline: 3px solid var(--sun); outline-offset: 1px; }
 .row .card { transition: transform .12s; }
 .row .card.sel { transform: translateY(-12px); box-shadow: 0 0 0 3px var(--sun); }
 .row .card.new { border-top: 4px solid var(--sun); }
-.actions { display: flex; flex-direction: column; gap: 8px; width: 132px; flex: none; }
+.actions { display: flex; flex-direction: column; gap: 8px; width: 150px; flex: none; }
+.plate.me { padding: 5px 4px; }
+.btn.ready { min-height: 104px; font-size: 26px; }
 .actions .btn { padding: 0 8px; }
 
 /* Cards on the move (js/anim.js) */
@@ -155,6 +157,7 @@ dialog .buttons .btn { flex: 1; }
   .card .c { font-size: 18px; top: 3px; left: 4px; } .card .s { font-size: 15px; top: 21px; left: 4px; } .card .m { font-size: 26px; right: 3px; bottom: 2px; }
   .fan .card { margin-right: -14px; }
   .mine { flex-direction: column; align-items: stretch; gap: 8px; padding: 0 4px 6px; }
-  .actions { flex-direction: row; width: auto; padding: 0 20px; } .actions .btn { flex: 1; min-height: 46px; }
+  .plate.me { flex: 0 0 100%; display: flex; justify-content: center; align-items: baseline; gap: 8px; padding: 3px 10px; }
+  .actions { flex-direction: row; flex-wrap: wrap; width: auto; padding: 0 20px; } .actions .btn { flex: 1; min-height: 46px; } .btn.ready { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

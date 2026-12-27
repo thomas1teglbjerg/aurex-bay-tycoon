@@ -123,7 +123,7 @@ function lay(s, seat, groups, top = null) {
   }
   if (s.laid[seat] === null) s.laid[seat] = s.turnNo;
   const left = s.hands[seat].length, ready = canastasOf(s, team) >= RULES.CANASTAS_TO_GO_OUT[s.players];
-  if (threes && (left > 1 || !ready)) fail('Sorte treere kan kun lægges ud, når du går ud');
+  if (threes && (left > 1 || !ready)) fail('Sorte treere kan kun lægges ud, når du lukker spillet');
   if (left < 2 && !ready) {
     const n = RULES.CANASTAS_TO_GO_OUT[s.players];
     fail(`Behold mindst 2 kort, indtil I har ${n === 1 ? 'en canasta' : n + ' canastaer'}`);
@@ -153,6 +153,9 @@ function finish(s, out) {
   const [a, b] = s.scores;
   if (Math.max(a, b) >= RULES.GOAL && a !== b) s.winner = a > b ? 0 : 1;
 }
+
+// The round was closed with a discard: that last card lies face down on the pile.
+export const closedByDiscard = s => s.phase === 'over' && s.last?.type === 'discard';
 
 // Why the pile cannot be taken at all, or null.
 export function pileBlocked(s) {
@@ -203,7 +206,7 @@ export function apply(state, seat, move, rng = Math.random) {
     if (s.phase !== 'play') fail('Træk et kort først');
     const hand = s.hands[seat];
     if (!hand.includes(move.card)) fail('Kortet er ikke på din hånd');
-    if (hand.length === 1 && canastasOf(s, team) < RULES.CANASTAS_TO_GO_OUT[s.players]) fail('Du kan ikke gå ud endnu');
+    if (hand.length === 1 && canastasOf(s, team) < RULES.CANASTAS_TO_GO_OUT[s.players]) fail('Du kan ikke lukke spillet endnu');
     s.hands[seat] = hand.filter(c => c !== move.card);
     s.pile.push(move.card);
     s.last.card = move.card;

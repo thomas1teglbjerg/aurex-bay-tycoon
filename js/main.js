@@ -1,9 +1,9 @@
 import {
   RULES, newGame, apply, viewFor, rankOf, suitOf, isRed, isWild, sum, teamOf, minimumFor,
-  isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked
+  isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked, closedByDiscard
 } from '../supabase/functions/_shared/engine.js';
 import { botMove, safeMove } from '../supabase/functions/_shared/bot.js';
-import { snapshot, animate, clear } from './anim.js';
+import { snapshot, animate, clear, CLOSE_TURN } from './anim.js';
 
 const ME = 0, KEY = 'canasta-game', PAUSE = 800; // ms before a computer player's next move
 const ORDER = ['JOKER', '2', 'A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3'];
@@ -18,7 +18,8 @@ const TEMPO = { slow: ['Roligt', 1.5], normal: ['Normalt', 1], fast: ['Hurtigt',
 let tempo = 'normal', motion = true; // motion is the player's own choice in the menu, not the device setting
 try { tempo = TEMPO[localStorage.getItem('canasta-tempo')] ? localStorage.getItem('canasta-tempo') : 'normal'; } catch { /* use the default */ }
 try { motion = localStorage.getItem('canasta-motion') !== 'off'; } catch { /* use the default */ }
-const speed = () => TEMPO[tempo][1];
+const FIRST = 1.6; // the first round is played this much slower, so new players can follow
+const speed = () => TEMPO[tempo][1] * (game?.round === 1 ? FIRST : 1);
 function fresh() { return { sel: new Set(), draft: [], error: '', got: [] }; }
 
 function load() {
@@ -33,7 +34,7 @@ function save() {
 
 const names = () => (game.players === 2 ? ['Dig', 'Rosa'] : ['Dig', 'Hugo', 'Alma', 'Rosa']);
 const teamNames = () => (game.players === 2 ? ['Dig', 'Rosa'] : ['Dig og Alma', 'Hugo og Rosa']);
-const myTurn = () => !busy && game.turn === ME && game.phase !== 'over';
+const myTurn = () => !busy && !game.waiting && game.turn === ME && game.phase !== 'over';
 const num = n => n.toLocaleString('da');
 const nameOf = r => FULL[r] || `${r}'er`;
 const label = c => (c >= 104 ? 'Joker' : `${SUIT_NAMES[suitOf(c)]} ${FULL[rankOf(c)] || rankOf(c)}`);
@@ -84,7 +85,8 @@ function step() {
   render();
   clear();
   clearTimeout(timer);
-  if (game.phase === 'over') timer = setTimeout(showResult, 1200);
+  if (game.waiting) return; // nothing moves until the player presses Klar
+  if (game.phase === 'over') timer = setTimeout(showResult, closedByDiscard(game) ? 2500 : 1200) /* time to see the closing card */;
   else if (game.turn !== ME) timer = setTimeout(botStep, PAUSE * speed());
 }
 
@@ -169,7 +171,7 @@ function meldHTML(rank, cards, { team, mine, draft } = {}) {
   const inner = stackHTML([...cards.filter(isWild), ...cards.filter(c => !isWild(c))], full);
   const css = `meld${full ? ' canasta' : ''}${full && wild ? ' mixed' : ''}${draft ? ' draft' : ''}`;
   const id = draft ? '' : ` data-stack="${team}-${rank}"`;
-  return mine ? `<button${id} class="${css}${ui.sel.size ? ' target' : ''}" data-n="${cards.length}" data-meld="${rank}" aria-label="Læg til ${what}">${inner}</button>`
+  return mine ? `<button${id} class="${css}" data-n="${cards.length}" data-meld="${rank}" aria-label="Læg til ${what}">${inner}</button>`
     : `<div${id} class="${css}" data-n="${cards.length}" role="img" aria-label="${what}">${inner}</div>`;
 }
 
@@ -189,6 +191,7 @@ function lastText() {
   const l = game.last;
   if (!l) return game.turn === ME ? 'Du begynder' : `${names()[game.turn]} begynder`;
   const who = l.seat === ME ? 'Du' : names()[l.seat];
+  if (game.phase === 'over' && game.result.out !== null) return `${who} lukkede spillet`;
   if (l.type === 'draw') return `${who} trak fra trækbunken`;
   if (l.type === 'take') return `${who} tog bunken (${l.count} kort)`;
   if (l.type === 'meld') return `${who} lagde ${l.ranks.map(pluralRank).join(' og ')} ud`;
@@ -196,6 +199,7 @@ function lastText() {
 }
 
 function statusText() {
+  if (game.waiting) return 'Tryk på Klar for at begynde';
   if (game.phase === 'over') return 'Runden er slut';
   if (game.turn !== ME) return `${names()[game.turn]} spiller`;
   if (game.phase === 'draw') return game.stock.length ? 'Din tur: træk, eller tag bunken' : 'Trækbunken er tom: tag bunken, eller afslut runden';
@@ -206,9 +210,18 @@ function statusText() {
 function seatHTML(seat) {
   const place = game.players === 2 ? 'top' : ['', 'left', 'top', 'right'][seat], n = game.hands[seat].length;
   const partner = game.players === 4 && seat === 2;
-  return `<div data-seat="${seat}" class="seat ${place}${(busy ? game.last?.seat : game.turn) === seat && (busy || game.phase !== 'over') ? ' on' : ''}" role="img" aria-label="${names()[seat]}${partner ? ', din makker' : ''}, ${n} kort">
+  return `<div data-seat="${seat}" class="seat ${place}${!game.waiting && (busy ? game.last?.seat : game.turn) === seat && (busy || game.phase !== 'over') ? ' on' : ''}" role="img" aria-label="${names()[seat]}${partner ? ', din makker' : ''}, ${n} kort">
     <div class="plate"><b>${names()[seat]}</b><span>${n} kort</span></div>
     <div class="backs" style="--n:${Math.max(n - 1, 1)}">${'<i></i>'.repeat(n)}</div></div>`;
+}
+
+// Your own name plate lights up like the others' when it is your turn, and says what to do.
+function myPlateHTML() {
+  if (game.waiting) return `<div class="plate me" aria-hidden="true"><b>Er du klar?</b><span>${lastText()}</span></div>`;
+  const on = game.turn === ME && game.phase !== 'over' && (!busy || game.last?.seat === ME);
+  const todo = game.phase === 'play' ? 'Læg ud eller kassér' : !game.stock.length ? 'Trækbunken er tom'
+    : pileBlocked(game) ? 'Træk fra trækbunken' : 'Træk eller tag bunken';
+  return `<div class="plate me${on ? ' on' : ''}" aria-hidden="true"><b>${on ? 'Din tur' : 'Dig'}</b><span>${on ? todo : `${game.hands[ME].length} kort`}</span></div>`;
 }
 
 // Makes the stacks as large as the room allows: smaller edges first, then smaller cards.
@@ -256,8 +269,8 @@ function render() {
   if (!game) return renderStart();
   const focus = document.activeElement?.dataset || {}, key = Object.keys(focus)[0];
   const turn = myTurn(), draw = turn && game.phase === 'draw', playing = turn && game.phase === 'play';
-  const top = game.pile.at(-1), canTake = draw && !pileBlocked(game);
-  const frozen = game.pile.length > 0 && isFrozen(game.pile);
+  const closed = closedByDiscard(game), top = game.pile.at(closed ? -2 : -1), canTake = draw && !pileBlocked(game);
+  const frozen = !closed && game.pile.length > 0 && isFrozen(game.pile);
   app.innerHTML = `
     <header class="scores">${[0, 1].map(t => `<div class="score"><span>${teamNames()[t]}</span><b>${num(game.scores[t])}</b></div>`).join('')}</header>
     <nav class="tools">
@@ -268,8 +281,8 @@ function render() {
     <main class="felt">
       ${sideHTML(1)}
       <div class="middle">
-        <div class="stack"><button class="slot${draw ? ' live' : ''}" data-act="draw" ${draw ? '' : 'disabled'} aria-label="${game.stock.length ? 'Træk fra trækbunken' : 'Afslut runden'}">${game.stock.length ? '<span class="card back"></span>' : ''}</button><span class="name">Trækbunke</span><small>${game.stock.length} kort</small></div>
-        <div class="stack"><button class="slot${canTake ? ' live' : ''}" data-act="take" ${canTake ? '' : 'disabled'} aria-label="Tag kasseringsbunken${top === undefined ? '' : `, øverst ligger ${label(top)}`}">${top === undefined ? '' : `<span class="${cls(top)}">${face(top)}</span>`}</button><span class="name">Kasseringsbunke</span><small>${game.pile.length} kort${frozen ? ', frossen' : ''}</small></div>
+        <div class="stack"><button class="slot" data-act="draw" ${draw ? '' : 'disabled'} aria-label="${game.stock.length ? 'Træk fra trækbunken' : 'Afslut runden'}">${game.stock.length ? '<span class="card back"></span>' : ''}</button><span class="name">Trækbunke</span><small>${game.stock.length} kort</small></div>
+        <div class="stack"><button class="slot" data-act="take" ${canTake ? '' : 'disabled'} aria-label="Tag kasseringsbunken${closed ? ', øverst ligger lukkekortet med bagsiden op' : top === undefined ? '' : `, øverst ligger ${label(top)}`}">${top === undefined ? '' : `<span class="${cls(top)}">${face(top)}</span>`}${closed ? `<span class="card back closing" style="transform:rotate(${CLOSE_TURN}deg)"></span>` : ''}</button><span class="name">Kasseringsbunke</span><small>${game.pile.length} kort${frozen ? ', frossen' : ''}</small></div>
       </div>
       ${sideHTML(0)}
     </main>
@@ -278,9 +291,10 @@ function render() {
       ${ui.error ? `<p class="error" role="alert">${ui.error}</p>` : ''}
       <div class="hand"></div>
       <div class="actions">
-        ${ui.draft.length ? '<button class="btn" data-act="undo">Tag tilbage</button>' : ''}
+        ${myPlateHTML()}
+        ${game.waiting ? '<button class="btn main ready" data-act="ready">Klar</button>' : `${ui.draft.length ? '<button class="btn" data-act="undo">Tag tilbage</button>' : ''}
         <button class="btn${playing && ui.sel.size > 1 ? ' main' : ''}" data-act="meld" ${turn && ui.sel.size && (playing || !hasOpened(game, teamOf(ME))) ? '' : 'disabled'}>Læg ud</button>
-        <button class="btn${playing && ui.sel.size === 1 ? ' main' : ''}" data-act="discard" ${playing && ui.sel.size === 1 ? '' : 'disabled'}>Kassér</button>
+        <button class="btn${playing && ui.sel.size === 1 ? ' main' : ''}" data-act="discard" ${playing && ui.sel.size === 1 ? '' : 'disabled'}>Kassér</button>`}
       </div>
     </section>`;
   app.querySelector('.hand').innerHTML = handHTML(); // needs the measured width
@@ -311,10 +325,10 @@ function open(html, closable = true) {
 
 function showResult() {
   const { teams, out } = game.result, t = teamNames();
-  const rows = [['Kort lagt ud', 'cards'], ['Canastaer', 'canastas'], ['Røde treere', 'reds'], ['Gået ud', 'out'], ['Kort på hånden', 'hand']];
+  const rows = [['Kort lagt ud', 'cards'], ['Canastaer', 'canastas'], ['Røde treere', 'reds'], ['Lukning', 'out'], ['Kort på hånden', 'hand']];
   const tr = (name, a, b, css = '') => `<tr class="${css}"><th scope="row">${name}</th><td>${num(a)}</td><td>${num(b)}</td></tr>`;
   const title = game.winner === 0 ? (game.players === 2 ? 'Du har vundet spillet' : 'I har vundet spillet') : game.winner === 1 ? `${t[1]} har vundet spillet`
-    : out === null ? 'Trækbunken er tom' : `${out === ME ? 'Du' : names()[out]} gik ud`;
+    : out === null ? 'Trækbunken er tom' : `${out === ME ? 'Du' : names()[out]} lukkede spillet`;
   open(`<h2>${title}</h2><table><thead><tr><th scope="col">Runde ${game.round}</th><th scope="col">${t[0]}</th><th scope="col">${t[1]}</th></tr></thead><tbody>
     ${rows.map(([n, k]) => tr(n, teams[0][k], teams[1][k])).join('')}
     ${tr('Denne runde', teams[0].total, teams[1].total, 'sum')}${tr('I alt', game.scores[0], game.scores[1], 'sum')}</tbody></table>
@@ -343,19 +357,21 @@ const showRules = () => open(`<h2>Sådan spiller du</h2>
   <li>En sort treer, en joker eller en toer øverst spærrer bunken for den næste spiller.</li></ul>
   <h3>Treere</h3>
   <ul><li>Røde treere lægges ned af sig selv, og du får et nyt kort. De giver 100 point hver eller 800 for alle fire, men trækkes fra, hvis I ikke har lagt ud.</li>
-  <li>Sorte treere kan kun lægges ud, når du går ud.</li></ul>
-  <h3>Gå ud</h3>
-  <ul><li>Kom af med alle dine kort. Det kræver én canasta med 4 spillere og to med 2 spillere.</li></ul>
+  <li>Sorte treere kan kun lægges ud, når du lukker spillet.</li></ul>
+  <h3>Luk spillet</h3>
+  <ul><li>Kom af med alle dine kort. Det kræver én canasta med 4 spillere og to med 2 spillere.</li>
+  <li>Kasserer du dit sidste kort, er det lukkekortet. Det lægges med bagsiden op.</li></ul>
   <h3>Point</h3>
-  <table><tbody>${[['Joker', 50], ['Es og toer', 20], ['8 til konge', 10], ['4 til 7 og sort treer', 5], ['Ren canasta', 500], ['Canasta med joker eller toer', 300], ['Gå ud', 100], ['Gå ud på én tur (skjult)', 200]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
+  <table><tbody>${[['Joker', 50], ['Es og toer', 20], ['8 til konge', 10], ['4 til 7 og sort treer', 5], ['Ren canasta', 500], ['Canasta med joker eller toer', 300], ['Lukning', 100], ['Lukning på én tur (skjult)', 200]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
   <p>Kort, du har tilbage på hånden, trækkes fra.</p>
   <div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`);
 
 /* ---------- input ---------- */
 
-const start = players => { run++; busy = false; game = newGame(players); ui = fresh(); step(); };
+const start = players => { run++; busy = false; game = { ...newGame(players), waiting: true }; ui = fresh(); step(); };
 const ACTIONS = {
   new4: () => start(4), new2: () => start(2),
+  ready: () => { delete game.waiting; step(); },
   draw: () => play({ type: 'draw' }), take: takePile, meld: () => meld(), discard,
   undo: () => { ui.draft = []; ui.error = ''; render(); },
   rules: showRules, menu: showMenu, close: () => dialog.close(),

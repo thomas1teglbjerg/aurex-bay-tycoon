@@ -92,7 +92,7 @@ test('going out concealed is worth 200', () => {
 test('black threes only when going out', () => {
   const threes = [c('3', 0), c('3', 3), c('3', 4)], groups = [{ rank: '3', cards: threes }];
   const melds = [{ K: many('K', 7) }, {}];
-  assert.throws(() => E.apply(table({ melds, hands: hand([...threes, c('5'), c('6')]) }), 0, { type: 'meld', groups }), /går ud/);
+  assert.throws(() => E.apply(table({ melds, hands: hand([...threes, c('5'), c('6')]) }), 0, { type: 'meld', groups }), /lukker spillet/);
   assert.equal(E.apply(table({ melds, hands: hand(threes) }), 0, { type: 'meld', groups }).phase, 'over');
 });
 
