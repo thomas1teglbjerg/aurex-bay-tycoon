@@ -1,7 +1,7 @@
 /* The table is img/table.jpg (made for iPad): wood frame, green felt, gold lines. */
 :root {
   --deep: #02200acc; --line: #c7a65680; --soft: #d5dcc8; --gold: #d0ae5c;
-  --sun: #f2cf73; --card: #fffefa; --ink: #1b1e1c; --red: #b91f2b; --muted: #5c635e; --back: #7d1a24;
+  --sun: #f2cf73; --card: #fffefa; --ink: #1b1e1c; --red: #b91f2b; --muted: #5c635e;
   --cw: 92px; --ch: 132px; --r: 8px; --mw: 70px; --corner: 100px; --pad: 38px; --seat: 104px;
   font: 16px/1.4 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI", system-ui, sans-serif;
 }
@@ -52,10 +52,10 @@ h1, h2, p { margin: 0; }
 .seat.on .plate { background: var(--sun); color: var(--ink); border-color: var(--sun); }
 .seat.on .plate span { color: var(--ink); }
 .backs { display: flex; --long: 58px; --short: 40px; }
-.backs i { flex: none; width: var(--short); height: var(--long); border-radius: 5px; border: 2px solid #fff; background: repeating-linear-gradient(45deg, var(--back) 0 3px, #a5434b 3px 5px); box-shadow: 0 0 3px #0008; }
+.backs i { flex: none; width: var(--short); height: var(--long); border-radius: 4px; background: url(../img/back-small.jpg) center / 100% 100%; box-shadow: 0 0 3px #000a; }
 .backs i + i { margin-left: calc(max(-1 * var(--short) + 3px, min(-22px, (var(--spread, 240px) - var(--short)) / var(--n) - var(--short)))); }
 .seat:not(.top) .backs { flex-direction: column; }
-.seat:not(.top) .backs i { width: var(--long); height: var(--short); }
+.seat:not(.top) .backs i { width: var(--long); height: var(--short); background-image: url(../img/back-side.jpg); }
 .seat:not(.top) .backs i + i { margin: calc(max(-1 * var(--short) + 3px, min(-22px, (var(--spread, 240px) - var(--short)) / var(--n) - var(--short)))) 0 0; }
 
 .felt { grid-area: felt; display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; min-height: 0; padding: 0 8px; }
@@ -92,7 +92,7 @@ button.meld.target { outline: 3px solid var(--sun); outline-offset: 1px; }
 .card .s { position: absolute; top: 34px; left: 7px; font-size: 21px; line-height: 1; }
 .card .m { position: absolute; right: 7px; bottom: 5px; font-size: 46px; line-height: 1; }
 .card.wild { background: #f7ebc8; }
-.card.back { background: repeating-linear-gradient(45deg, var(--back) 0 5px, #a5434b 5px 8px); border: 5px solid var(--card); }
+.card.back { background: url(../img/back.jpg) center / 100% 100%; border: 0; }
 
 .mine { position: relative; grid-area: mine; display: flex; align-items: flex-end; gap: 18px; padding: 0 56px 2px; }
 .hand { flex: 1; min-width: 0; padding-top: 16px; }
