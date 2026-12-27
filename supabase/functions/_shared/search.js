@@ -2,9 +2,9 @@
 // that has been on the table, plays each possible move to the end of the round in many such deals,
 // and picks the move that wins the game most often. It only gets viewFor(state, seat).
 import {
-  RULES, act, rankOf, isWild, isRed3, isBlack3, pointsOf, teamOf, hasOpened, minimumFor, pileBlocked, sum
+  RULES, act, rankOf, isWild, isCanasta, isRed3, isBlack3, pointsOf, teamOf, hasOpened, minimumFor, pileBlocked, sum
 } from './engine.js';
-import { ruleMove, byRank } from './bot.js';
+import { ruleMove, byRank, closingSpot } from './bot.js';
 
 const copy = s => ({
   ...s, scores: [...s.scores], stock: [...s.stock], pile: [...s.pile], hands: s.hands.map(h => [...h]),
@@ -46,7 +46,7 @@ function candidates(v) {
       if (hasOpened(v, team)) {
         if (mine.length > 1) list.push({ type: 'take', cards: mine }, { type: 'take', cards: mine.slice(0, 2) });
         if (v.melds[team][rank]) list.push({ type: 'take', cards: [] });
-        if (mine.length && wild.length) list.push({ type: 'take', cards: [mine[0], wild[0]] });
+        if (mine.length && wild.length && !isCanasta(v.melds[team][rank] || [])) list.push({ type: 'take', cards: [mine[0], wild[0]] });
       } else if (mine.length > 1 && wild.length) {
         for (let n = 1; n <= Math.min(3, wild.length); n++) list.push({ type: 'take', cards: [...mine, ...wild.slice(-n)] });
       }
@@ -59,7 +59,8 @@ function candidates(v) {
       if (melds[rank] || cards.length >= 3) list.push({ type: 'meld', groups: [{ rank, cards }] });
       else if (cards.length === 2 && wild.length) list.push({ type: 'meld', groups: [{ rank, cards: [...cards, wild[0]] }] });
     }
-    if (wild.length) for (const rank in melds) if (rank !== '3') {
+    const spot = closingSpot(v, team);
+    if (wild.length) for (const rank in melds) if (rank !== '3' && (!isCanasta(melds[rank]) || rank === spot)) {
       const missing = 7 - melds[rank].length;
       list.push({ type: 'meld', groups: [{ rank, cards: [wild[0]] }] });
       if (missing > 1 && missing <= Math.min(3, wild.length)) list.push({ type: 'meld', groups: [{ rank, cards: wild.slice(0, missing) }] });

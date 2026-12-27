@@ -154,3 +154,25 @@ test('with an empty stock a fitting top card must be taken', () => {
   assert.equal(E.apply(at([c('9'), c('K', 3)]), 0, { type: 'take', cards: [] }).phase, 'play');
   for (const s of [at([c('2'), c('K', 3)]), at([c('K', 3), c('9')]), at([c('9'), c('K', 3)], [{}, {}])]) assert.equal(E.apply(s, 0, { type: 'draw' }).phase, 'over');
 });
+
+test('bots only put a wild card on a finished canasta to close the round', () => {
+  let laid = 0;
+  for (const n of [2, 4]) for (let g = 0; g < 60; g++) {
+    const rng = seeded(g * 11 + n);
+    let s = E.newGame(n, rng), closing = -1;
+    while (s.winner === null) {
+      if (s.phase === 'over') {
+        if (closing >= 0) assert.equal(s.result.out, closing, `did not close ${n} ${g}`);
+        closing = -1;
+        s = E.apply(s, 0, { type: 'next' }, rng);
+        continue;
+      }
+      if (closing >= 0) assert.equal(s.turn, closing, `wasted ${n} ${g}, hand ${s.hands[closing].map(E.rankOf)}`);
+      const move = ruleMove(E.viewFor(s, s.turn)), melds = s.melds[s.turn % 2];
+      const groups = move.type === 'take' ? [{ rank: E.rankOf(s.pile.at(-1)), cards: move.cards }] : move.groups || [];
+      if (groups.some(x => E.isCanasta(melds[x.rank] || []) && x.cards.some(E.isWild))) { closing = s.turn; laid++; }
+      s = E.apply(s, s.turn, move, rng);
+    }
+  }
+  assert.ok(laid > 0);
+});

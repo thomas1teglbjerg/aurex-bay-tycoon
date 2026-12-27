@@ -6,7 +6,7 @@ import { safeMove } from '../supabase/functions/_shared/bot.js';
 import { chooseMove, nextLevel, bandOf, EXPERIENCE } from '../supabase/functions/_shared/level.js';
 import * as account from './account.js';
 import { CUP, confetti } from './party.js';
-import { esc, LOGO, loginHTML, profileHTML, homeHTML, statsHTML, oddsText } from './screens.js';
+import { esc, LOGO, loginHTML, homeHTML, statsHTML, oddsText } from './screens.js';
 import { snapshot, animate, clear, CLOSE_TURN } from './anim.js';
 
 const ME = 0, PAUSE = 800; // ms before a computer player's next move
@@ -563,15 +563,16 @@ const ACTIONS = {
     <div class="buttons"><button class="btn main" data-act="start">Start nyt spil</button><button class="btn" data-act="close">Fortryd</button></div>`) : start()),
   points: () => showResult(),
   start: () => { dialog.close(); start(); },
-  profile: () => open(profileHTML(player)),
   news: () => { account.store.write('canasta-news-players', true); render(); },
   visible: async () => {
-    const visible = player.visible === false;
+    const visible = !player.visible;
+    let error;
     try {
       await account.setVisible(visible);
       player = { ...player, visible };
-      open(profileHTML(player));
-    } catch (e) { open(profileHTML(player, e.message)); }
+    } catch (e) { error = e.message; }
+    open(statsHTML(player, account.cachedGames(), error));
+    dialog.querySelector('#meet').scrollIntoView();
   },
   auto: () => choose({ auto: true }), stats: () => open(statsHTML(player, account.cachedGames())), logout,
   // Back to the front page. A game in progress stays saved.

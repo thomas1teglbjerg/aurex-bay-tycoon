@@ -55,6 +55,21 @@ function takeMove(v, team) {
   return null;
 }
 
+// A wild card on a finished canasta is wasted, unless it empties the hand. This is the canasta that may take one
+// because the player can close the round in this very turn; a pure canasta is never spoiled.
+export function closingSpot(v, team) {
+  if (canastasOf(v, team) < RULES.CANASTAS_TO_GO_OUT[v.players]) return null;
+  const melds = Object.entries(v.melds[team]).filter(([r]) => r !== '3'), wild = v.hand.filter(isWild).length;
+  const spare = m => RULES.MAX_WILD - m.filter(isWild).length;
+  const spots = melds.filter(([, m]) => isCanasta(m) && m.some(isWild) && spare(m) > 0);
+  if (!wild || !spots.length) return null;
+  const sets = Object.entries(byRank(v.hand)).filter(([r, cards]) => !v.melds[team][r] && cards.length < 3).map(([, cards]) => cards.length);
+  const pairs = Math.min(wild, sets.filter(n => n === 2).length); // a pair and a wild card make a meld
+  const left = sets.reduce((t, n) => t + n, 0) - 2 * pairs + v.hand.filter(c => rankOf(c) === '3').length;
+  const room = spots.reduce((t, [, m]) => t + spare(m), 0);
+  return left <= 1 && wild - pairs <= room ? spots[0][0] : null;
+}
+
 function meldMove(v, team) {
   if (!hasOpened(v, team)) {
     const groups = opening(v.hand, minimumFor(v.scores[team]));
@@ -72,6 +87,11 @@ function meldMove(v, team) {
   }
   const wild = v.hand.filter(isWild).sort((a, b) => pointsOf(a) - pointsOf(b));
   if (!wild.length) return null;
+  // Can close now: pairs first, since they need a wild card each.
+  const spot = closingSpot(v, team);
+  if (spot) for (const [rank, cards] of Object.entries(byRank(v.hand))) {
+    if (cards.length === 2) return { type: 'meld', groups: [{ rank, cards: [...cards, wild[0]] }] };
+  }
   const open = Object.entries(melds).filter(([r]) => r !== '3').sort((a, b) => b[1].length - a[1].length);
   for (const [rank, cards] of open) {
     const missing = 7 - cards.length, spare = RULES.MAX_WILD - cards.filter(isWild).length;
@@ -86,9 +106,8 @@ function meldMove(v, team) {
     for (const [rank, cards] of Object.entries(byRank(v.hand))) {
       if (cards.length === 2) return { type: 'meld', groups: [{ rank, cards: [...cards, wild[0]] }] };
     }
-    const spot = open.find(([, m]) => isCanasta(m) && m.some(isWild) && m.filter(isWild).length < RULES.MAX_WILD);
-    if (spot) return { type: 'meld', groups: [{ rank: spot[0], cards: [wild[0]] }] };
   }
+  if (spot) return { type: 'meld', groups: [{ rank: spot, cards: [wild[0]] }] };
   return null;
 }
 
@@ -136,7 +155,7 @@ export const safeMove = v => (v.phase === 'draw' ? draw(v) : discardMove(v, team
 // A weaker player: at each step it overlooks the good move with this probability (0-1).
 export function carelessMove(v, mistakes, rng = Math.random) {
   const good = ruleMove(v);
-  if (rng() >= mistakes) return good;
+  if (rng() >= mistakes || (v.phase === 'play' && closingSpot(v, teamOf(v.seat)))) return good; // never stops halfway through closing
   if (v.phase === 'draw') return draw(v);
   const cards = v.hand.filter(c => !isWild(c));
   return cards.length ? { type: 'discard', card: cards[Math.floor(rng() * cards.length)] } : discardMove(v, teamOf(v.seat));

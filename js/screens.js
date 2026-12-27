@@ -45,7 +45,7 @@ export function homeHTML({ player, difficulty, auto, players, saved, offline, ne
     <section class="mylevel"><b>${level}</b><div><h2>Dit niveau</h2><p>${bandOf(level)}, på en skala fra 1 til 100</p></div>
       <button class="btn line" data-act="stats">Statistik</button></section>
     ${saved ? '<button class="btn main big" data-act="resume">Fortsæt spillet</button>' : ''}
-    ${news ? '<div class="news"><p><strong>Nyt:</strong> Nu kan I møde hinanden. Andre spillere kan møde en computer med dit fornavn og niveau. Du kan slå det fra under Profil.</p><button class="btn" data-act="news">OK</button></div>' : ''}</div>
+    ${news ? '<div class="news"><p><strong>Nyt:</strong> Nu kan I møde hinanden. Andre spillere kan møde en computer med dit fornavn og niveau. Du kan slå det fra nederst i Statistik.</p><button class="btn" data-act="news">OK</button></div>' : ''}</div>
     <div class="col">
     <section class="setup">
       <h2 id="how">Hvor svære skal modstanderne være?</h2>
@@ -59,18 +59,14 @@ export function homeHTML({ player, difficulty, auto, players, saved, offline, ne
     <div class="seg" role="group" aria-label="Antal spillere">${[4, 2].map(n => `<button class="btn${players === n ? ' main' : ''}" data-players="${n}" aria-pressed="${players === n}">${n} spillere<small>${n === 4 ? 'Dig og en makker mod to' : 'Dig mod én'}</small></button>`).join('')}</div>
     <button class="btn ${saved ? 'line' : 'main'} big" data-act="new">${saved ? 'Start et nyt spil' : 'Spil'}</button>
     ${offline ? '<p class="info">Du er ikke på nettet. Dine spil gemmes her og sendes, når du er på igen.</p>' : ''}</div>
-    <footer><button class="link" data-act="rules">Sådan spiller du</button>${player.visible === undefined ? '' : '<button class="link" data-act="profile">Profil</button>'}<button class="link" data-act="logout">Log ud</button></footer></main>`;
+    <footer><button class="link" data-act="rules">Sådan spiller du</button><button class="link" data-act="logout">Log ud</button></footer></main>`;
 }
 
-export const profileHTML = (player, error) => {
-  const on = player.visible !== false;
-  return `<h2>${esc(player.first_name)} ${esc(player.last_name)}</h2>
-    <h3>Andre spillere må møde mig</h3>
+// May other players meet a computer with my name and level?
+const meetHTML = (player, error) => (player.visible === undefined ? '' : `<h3 id="meet">Andre spillere må møde mig</h3>
     <p>De møder en computer, der spiller på dit niveau. De ser kun dit fornavn og dit niveau, og deres spil ændrer ikke dit niveau.</p>
     ${error ? `<p role="alert"><strong>${esc(error)}</strong></p>` : ''}
-    <div class="buttons">${[[true, 'Ja'], [false, 'Nej']].map(([k, name]) => `<button class="btn${k === on ? ' main' : ''}" data-act="visible" aria-pressed="${k === on}" ${k === on ? 'disabled' : ''}>${name}</button>`).join('')}</div>
-    <div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`;
-};
+    <div class="buttons">${[[true, 'Ja'], [false, 'Nej']].map(([k, name]) => `<button class="btn${k === player.visible ? ' main' : ''}" data-act="visible" aria-pressed="${k === player.visible}" ${k === player.visible ? 'disabled' : ''}>${name}</button>`).join('')}</div>`);
 
 // Real players met as opponents, the ones met most often first.
 function metHTML(games) {
@@ -95,9 +91,9 @@ function curve(levels) {
     <polyline points="${last.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/><circle cx="${x(last.length - 1)}" cy="${y(end)}" r="5"/></svg>`;
 }
 
-export function statsHTML(player, games) {
+export function statsHTML(player, games, error) {
   const won = games.filter(g => g.won), head = `<h2>Statistik for ${esc(player.first_name)} ${esc(player.last_name)}</h2>`;
-  const close = '<div class="buttons"><button class="btn main" data-act="close">Luk</button></div>';
+  const close = `${meetHTML(player, error)}<div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`;
   if (!games.length) return `${head}<p>Dit niveau er ${Math.round(player.level)}. Når du har spillet dit første spil færdigt, kan du se din udvikling her.</p>${close}`;
   let best = 0, run = 0;
   for (const g of games) { run = g.won ? run + 1 : 0; best = Math.max(best, run); }
