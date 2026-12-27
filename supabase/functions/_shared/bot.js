@@ -4,7 +4,7 @@ import {
   hasOpened, isFrozen, pileBlocked
 } from './engine.js';
 
-const byRank = cards => {
+export const byRank = cards => {
   const out = {};
   for (const c of cards) if (!isWild(c) && rankOf(c) !== '3') (out[rankOf(c)] ||= []).push(c);
   return out;
@@ -114,7 +114,8 @@ function strands(v, team, move) {
   return left < 2 && canastasOf(v, team) + done < RULES.CANASTAS_TO_GO_OUT[v.players];
 }
 
-export function botMove(v) {
+// Plays well by fixed rules, at once.
+export function ruleMove(v) {
   const team = teamOf(v.seat);
   if (v.phase === 'draw') {
     const take = takeMove(v, team);
@@ -126,3 +127,12 @@ export function botMove(v) {
 
 // A move that is always legal, should the plan above be refused.
 export const safeMove = v => (v.phase === 'draw' ? { type: 'draw' } : discardMove(v, teamOf(v.seat)));
+
+// A weaker player: at each step it overlooks the good move with this probability (0-1).
+export function carelessMove(v, mistakes, rng = Math.random) {
+  const good = ruleMove(v);
+  if (rng() >= mistakes) return good;
+  if (v.phase === 'draw') return { type: 'draw' };
+  const cards = v.hand.filter(c => !isWild(c));
+  return cards.length ? { type: 'discard', card: cards[Math.floor(rng() * cards.length)] } : discardMove(v, teamOf(v.seat));
+}

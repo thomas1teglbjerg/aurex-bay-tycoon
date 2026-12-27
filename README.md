@@ -1,6 +1,6 @@
 # Canasta
 
-Klassisk Canasta i browseren mod computeren: 4 spillere (dig og en makker mod to andre) eller 2 spillere. Først til 5.000 point vinder. Spillet gemmes i browseren.
+Klassisk Canasta i browseren mod computeren: 4 spillere (dig og en makker mod to andre) eller 2 spillere. Først til 5.000 point vinder. Spillere logger ind, og niveau (1–100), statistik og historik følger med på alle enheder.
 
 ## Kør lokalt
 
@@ -12,7 +12,7 @@ npm test         # regler, point og 200 hele spil mellem computerspillere
 ## Opsætning
 
 - **Vercel:** hver push til `main` udgives automatisk. Ingen build.
-- **Supabase:** projektet fra Aurex Bay er bevaret til senere onlinespil. Canasta bruger det ikke endnu.
+- **Supabase:** projektet fra Aurex Bay bruges til login, niveau og historik. Kør `supabase/migrations/20261227000000_canasta.sql` én gang i SQL-editoren. Under Authentication skal *Email* være slået til og *Confirm email* slået fra, og *Site URL* skal være spillets adresse, så linket til en ny adgangskode virker.
 
 ## Luk Aurex Bay helt ned
 

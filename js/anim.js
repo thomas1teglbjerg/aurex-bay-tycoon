@@ -1,6 +1,6 @@
 // Card animations. Every move is shown by comparing where each card was and where it is now,
 // so a new kind of move needs no code here.
-import { closedByDiscard } from '../supabase/functions/_shared/engine.js';
+import { closedByDiscard, isRed3 } from '../supabase/functions/_shared/engine.js';
 
 export const CLOSE_TURN = 14; // degrees the closing card lies askew
 const app = document.getElementById('app'), fx = document.getElementById('fx');
@@ -53,7 +53,9 @@ export async function animate(prev, next, before, after, { me, face, cardWidth, 
   if (!list.length) return;
   const mine = `hand-${me}`, open = place => place === mine || place === 'pile' || place.startsWith('meld');
   const closing = closedByDiscard(next); // the last card lands face down and askew
-  list.sort((x, y) => y.b.startsWith('meld') - x.b.startsWith('meld'));
+  const drawn = list[0].a === 'stock';
+  // Drawn cards come in the order they lie in the stock, everything else with the melds first.
+  list.sort(drawn ? (x, y) => prev.stock.indexOf(y.card) - prev.stock.indexOf(x.card) : (x, y) => y.b.startsWith('meld') - x.b.startsWith('meld'));
 
   for (const name of new Set(list.map(f => f.b))) {
     const now = after.stacks[name], old = before.stacks[name];
@@ -63,24 +65,25 @@ export async function animate(prev, next, before, after, { me, face, cardWidth, 
   }
 
   let end = 0, start = 0;
-  const step = list[0].a === 'stock' ? 550 : Math.min(130, 1000 / list.length);
-  for (const { card, a, b } of list) {
+  const step = drawn ? 550 : Math.min(130, 1000 / list.length);
+  for (const [i, { card, a, b }] of list.entries()) {
     const p = before.cards[card] || before.spots[a], to = (b === mine && after.cards[card]) || after.spots[b];
     if (!p || !to) continue;
     const last = closing && b === 'pile', q = last ? { ...to, turn: CLOSE_TURN } : to;
     if (b === mine) app.querySelector(`[data-card="${card}"]`).style.visibility = 'hidden';
     const up = open(a), down = open(b) && !last, flips = up !== down, lift = flips && a === 'stock';
     const time = (lift ? 1300 : flips ? 950 : 750) * tempo, delay = start * tempo;
-    fly(card, p, q, { up, flips, lift, time, delay, face, cardWidth });
+    fly(card, p, q, { up, flips, lift, time, delay, face, cardWidth, z: drawn ? list.length - i : i }); // the next card waits under the one being turned
     end = Math.max(end, delay + time);
-    start += step;
+    start += drawn && isRed3(card) ? 1600 : step; // a red three is on the table before its replacement is drawn
   }
   await wait(end + 40);
 }
 
-function fly(card, p, q, { up, flips, lift, time, delay, face, cardWidth }) {
+function fly(card, p, q, { up, flips, lift, time, delay, face, cardWidth, z }) {
   const el = document.createElement('div');
   el.className = 'fly';
+  el.style.zIndex = z;
   // The face is only put on the page when it is meant to be seen.
   el.innerHTML = `<div class="turn">${up || flips ? face(card) : ''}<span class="card back"></span></div>`;
   fx.append(el);

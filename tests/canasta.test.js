@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../supabase/functions/_shared/engine.js';
-import { botMove, safeMove } from '../supabase/functions/_shared/bot.js';
+import { ruleMove, safeMove } from '../supabase/functions/_shared/bot.js';
 
 const seeded = a => () => {
   a = (a + 0x6d2b79f5) | 0;
@@ -121,7 +121,7 @@ test('bots play whole games to the end without illegal moves', () => {
           continue;
         }
         const v = E.viewFor(s, s.turn);
-        try { s = E.apply(s, s.turn, botMove(v), rng); } catch { refused++; s = E.apply(s, s.turn, safeMove(v), rng); }
+        try { s = E.apply(s, s.turn, ruleMove(v), rng); } catch { refused++; s = E.apply(s, s.turn, safeMove(v), rng); }
         const all = [...s.stock, ...s.pile, ...s.hands.flat(), ...s.reds.flat(), ...s.melds.flatMap(m => Object.values(m).flat())];
         assert.equal(all.length, 108);
         assert.equal(new Set(all).size, 108);

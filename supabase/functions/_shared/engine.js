@@ -61,7 +61,8 @@ function deal(prev, rng) {
     // For going out concealed: the turn each player first melded (-1 once they added to a partner's meld),
     // and the ranks their team had on the table when the current turn began.
     laid: Array(players).fill(null), before: [],
-    phase: 'draw', last: null, result: null, winner: null
+    phase: 'draw', last: null, result: null, winner: null,
+    known: Array.from({ length: players }, () => []) // cards everyone saw a player pick up with the pile
   };
   for (let i = 0; i < players; i++) drawInto(s, i, RULES.DEAL[players]);
   do s.pile.push(s.stock.pop()); while (isWild(s.pile.at(-1)) || isRed3(s.pile.at(-1)));
@@ -119,6 +120,7 @@ function lay(s, seat, groups, top = null) {
     const rest = s.pile.slice(0, -1);
     s.reds[team].push(...rest.filter(isRed3));
     s.hands[seat].push(...rest.filter(c => !isRed3(c)));
+    s.known?.[seat].push(...rest.filter(c => !isRed3(c)));
     s.pile = [];
   }
   if (s.laid[seat] === null) s.laid[seat] = s.turnNo;
@@ -175,11 +177,16 @@ export function pileBlocked(s) {
 export function apply(state, seat, move, rng = Math.random) {
   if (move.type === 'next') {
     if (state.phase !== 'over' || state.winner !== null) fail('Runden er ikke slut');
-    return deal(state, rng);
+    return { ...state, ...deal(state, rng) }; // keeps what the page has added, such as the difficulty
   }
-  if (state.phase === 'over') fail('Runden er slut');
-  if (seat !== state.turn) fail('Det er ikke din tur');
-  const s = structuredClone(state), team = teamOf(seat);
+  return act(structuredClone(state), seat, move);
+}
+
+// The same as apply(), but changes `s` itself. For the computer player's look-ahead; a refused move leaves `s` unusable.
+export function act(s, seat, move) {
+  if (s.phase === 'over') fail('Runden er slut');
+  if (seat !== s.turn) fail('Det er ikke din tur');
+  const team = teamOf(seat);
   s.last = { seat, type: move.type };
   if (move.type === 'draw') {
     if (s.phase !== 'draw') fail('Du har allerede trukket');
@@ -227,6 +234,7 @@ export function viewFor(s, seat) {
   v.seat = seat;
   v.counts = s.hands.map(h => h.length);
   v.hand = v.hands[seat];
+  v.known = s.hands.map((h, i) => (s.known?.[i] || []).filter(c => h.includes(c))); // public: they have not played them since
   v.stockCount = s.stock.length;
   if (v.last?.type === 'draw' && v.last.seat !== seat) delete v.last.cards;
   delete v.hands;

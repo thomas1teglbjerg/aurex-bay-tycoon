@@ -2,38 +2,45 @@ import {
   RULES, newGame, apply, viewFor, rankOf, suitOf, isRed, isWild, sum, teamOf, minimumFor,
   isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked, closedByDiscard
 } from '../supabase/functions/_shared/engine.js';
-import { botMove, safeMove } from '../supabase/functions/_shared/bot.js';
+import { safeMove } from '../supabase/functions/_shared/bot.js';
+import { chooseMove, nextLevel, bandOf, EXPERIENCE } from '../supabase/functions/_shared/level.js';
+import * as account from './account.js';
+import { esc, LOGO, loginHTML, homeHTML, statsHTML, oddsText } from './screens.js';
 import { snapshot, animate, clear, CLOSE_TURN } from './anim.js';
 
-const ME = 0, KEY = 'canasta-game', PAUSE = 800; // ms before a computer player's next move
+const ME = 0, PAUSE = 800; // ms before a computer player's next move
 const ORDER = ['JOKER', '2', 'A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3'];
 const SUITS = { S: '♠', H: '♥', D: '♦', C: '♣' }, SUIT_NAMES = { S: 'spar', H: 'hjerter', D: 'ruder', C: 'klør' };
 const FULL = { A: 'es', J: 'knægt', Q: 'dame', K: 'konge' };
 const app = document.getElementById('app'), dialog = document.getElementById('dialog');
 
-let game = load();
+let game = null;
+let player = null, form = null, offline = false; // form: the login screen, null when a player is in
+let choice = { auto: true, difficulty: 50, players: 4, ...account.store.read('canasta-choice') };
 let ui = fresh(), timer = 0;
 let busy = false, run = 0; // busy: cards are moving; run: goes up when a game is started or left
 const TEMPO = { slow: ['Roligt', 1.5], normal: ['Normalt', 1], fast: ['Hurtigt', 0.5] };
 let tempo = 'normal', motion = true; // motion is the player's own choice in the menu, not the device setting
 try { tempo = TEMPO[localStorage.getItem('canasta-tempo')] ? localStorage.getItem('canasta-tempo') : 'normal'; } catch { /* use the default */ }
 try { motion = localStorage.getItem('canasta-motion') !== 'off'; } catch { /* use the default */ }
-const FIRST = 1.6; // the first round is played this much slower, so new players can follow
-const speed = () => TEMPO[tempo][1] * (game?.round === 1 ? FIRST : 1);
+const FIRST = 1.6; // everyone's first turn in a round is played this much slower
+// While a discard is on its way, turnNo already counts the next turn.
+const speed = () => TEMPO[tempo][1] * (game && game.turnNo - (busy && game.phase === 'draw' ? 1 : 0) < game.players ? FIRST : 1);
 function fresh() { return { sel: new Set(), draft: [], error: '', got: [] }; }
 
-function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    return s && s.hands && s.winner === null ? s : null;
-  } catch { return null; }
-}
 function save() {
-  try { game ? localStorage.setItem(KEY, JSON.stringify(game)) : localStorage.removeItem(KEY); } catch { /* private mode: play on without saving */ }
+  if (game) game.at = Date.now();
+  account.saveGame(game && game.winner === null ? game : null);
+}
+// The newest of the game on this device and the one on the server, if it is still going.
+function savedGame() {
+  const list = [account.localGame(), player?.current].filter(g => g?.hands && g.difficulty && g.winner === null);
+  return list.sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null;
 }
 
-const names = () => (game.players === 2 ? ['Dig', 'Rosa'] : ['Dig', 'Hugo', 'Alma', 'Rosa']);
-const teamNames = () => (game.players === 2 ? ['Dig', 'Rosa'] : ['Dig og Alma', 'Hugo og Rosa']);
+const fullName = () => `${esc(player.first_name)} ${esc(player.last_name)}`;
+const names = () => (game.players === 2 ? [fullName(), 'Rosa'] : [fullName(), 'Hugo', 'Alma', 'Rosa']);
+const teamNames = () => (game.players === 2 ? [esc(player.first_name), 'Rosa'] : [`${esc(player.first_name)} og Alma`, 'Hugo og Rosa']);
 const myTurn = () => !busy && !game.waiting && game.turn === ME && game.phase !== 'over';
 const num = n => n.toLocaleString('da');
 const nameOf = r => FULL[r] || `${r}'er`;
@@ -63,6 +70,8 @@ async function show(next) {
   const before = snapshot(cardWidth);
   clearTimeout(timer);
   game = next;
+  if (next.round !== prev.round) next.waiting = true;
+  if (next.phase === 'over' && prev.phase !== 'over') count(next);
   const got = ui.got;
   ui = fresh();
   if (next.last?.seat === ME && next.last.type === 'draw') ui.got = next.last.cards || [];
@@ -90,11 +99,50 @@ function step() {
   else if (game.turn !== ME) timer = setTimeout(botStep, PAUSE * speed());
 }
 
-function botStep() {
-  const v = viewFor(game, game.turn);
+async function botStep() {
+  const id = run, state = game, v = viewFor(state, state.turn);
+  const move = await think(v, state.difficulty);
+  if (id !== run || state !== game) return;
   let next;
-  try { next = apply(game, game.turn, botMove(v)); } catch { next = apply(game, game.turn, safeMove(v)); }
+  try { next = apply(state, state.turn, move); } catch { next = apply(state, state.turn, safeMove(v)); }
   show(next);
+}
+
+// The computer players think in a worker. Without one (old browser) they think here.
+let worker = null, asked = 0;
+const answers = new Map();
+try {
+  worker = new Worker(new URL('./bot-worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = ({ data }) => { answers.get(data.id)?.(data.move); answers.delete(data.id); };
+  worker.onerror = () => { worker = null; answers.forEach(done => done(null)); answers.clear(); };
+} catch { worker = null; }
+async function think(view, level) {
+  let move = null;
+  if (worker) {
+    const id = ++asked;
+    move = await new Promise(done => {
+      answers.set(id, done);
+      worker.postMessage({ id, view, level });
+      setTimeout(() => { if (answers.delete(id)) done(null); }, 10000);
+    });
+  }
+  return move || (worker ? safeMove(view) : chooseMove(view, level));
+}
+
+// Adds a finished round to the game's own figures, and a finished game to the player's history.
+function count(s) {
+  s.canastas += Object.values(s.melds[teamOf(ME)]).filter(isCanasta).length;
+  if (s.result.out === ME) s.closed++;
+  if (s.winner === null) return;
+  const won = s.winner === teamOf(ME), before = player.level, played = account.cachedGames().length;
+  const after = nextLevel(before, { difficulty: s.difficulty, players: s.players, won, played });
+  s.levels = [before, after];
+  player = { ...player, level: after, current: null };
+  account.saveResult({
+    id: s.id, finished_at: new Date().toISOString(), players: s.players, difficulty: s.difficulty, won,
+    score_us: s.scores[0], score_them: s.scores[1], rounds: s.round, canastas: s.canastas, closed: s.closed,
+    level_before: before, level_after: after
+  });
 }
 
 const handLeft = () => {
@@ -221,7 +269,7 @@ function myPlateHTML() {
   const on = game.turn === ME && game.phase !== 'over' && (!busy || game.last?.seat === ME);
   const todo = game.phase === 'play' ? 'Læg ud eller kassér' : !game.stock.length ? 'Trækbunken er tom'
     : pileBlocked(game) ? 'Træk fra trækbunken' : 'Træk eller tag bunken';
-  return `<div class="plate me${on ? ' on' : ''}" aria-hidden="true"><b>${on ? 'Din tur' : 'Dig'}</b><span>${on ? todo : `${game.hands[ME].length} kort`}</span></div>`;
+  return `<div class="plate me${on ? ' on' : ''}" aria-hidden="true"><b>${on ? 'Din tur' : fullName()}</b><span>${on ? todo : `${game.hands[ME].length} kort`}</span></div>`;
 }
 
 // Makes the stacks as large as the room allows: smaller edges first, then smaller cards.
@@ -266,8 +314,12 @@ const ICON = {
 
 function render() {
   app.className = game ? 'table' : '';
-  if (!game) return renderStart();
-  const focus = document.activeElement?.dataset || {}, key = Object.keys(focus)[0];
+  const focus = { ...document.activeElement?.dataset }, key = Object.keys(focus)[0];
+  if (!game) {
+    renderStart();
+    if (key && !form) app.querySelector(`[data-${key}="${focus[key]}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   const turn = myTurn(), draw = turn && game.phase === 'draw', playing = turn && game.phase === 'play';
   const closed = closedByDiscard(game), top = game.pile.at(closed ? -2 : -1), canTake = draw && !pileBlocked(game);
   const frozen = !closed && game.pile.length > 0 && isFrozen(game.pile);
@@ -303,15 +355,9 @@ function render() {
 }
 
 function renderStart() {
-  app.innerHTML = `<main class="start">
-    <div class="fan" aria-hidden="true">${[12, 25, 38, 51, 104].map(c => `<span class="${cls(c)}">${face(c)}</span>`).join('')}</div>
-    <h1>Canasta</h1>
-    <p>Saml kort af samme værdi. Syv ens er en canasta. Først til 5.000 point vinder.</p>
-    <div class="choices">
-      <button class="btn main" data-act="new4">4 spillere<small>Dig og Alma mod Hugo og Rosa</small></button>
-      <button class="btn" data-act="new2">2 spillere<small>Dig mod Rosa med 15 kort hver</small></button>
-      <button class="link" data-act="rules">Sådan spiller du</button>
-    </div></main>`;
+  const saved = form ? null : savedGame();
+  app.innerHTML = form ? loginHTML(form) : homeHTML({ player, difficulty: difficulty(), auto: choice.auto, players: choice.players, saved, offline });
+  if (form?.wait === undefined && matchMedia('(hover: hover)').matches) app.querySelector('input:not([value])')?.focus();
 }
 
 /* ---------- dialogs ---------- */
@@ -332,15 +378,21 @@ function showResult() {
   open(`<h2>${title}</h2><table><thead><tr><th scope="col">Runde ${game.round}</th><th scope="col">${t[0]}</th><th scope="col">${t[1]}</th></tr></thead><tbody>
     ${rows.map(([n, k]) => tr(n, teams[0][k], teams[1][k])).join('')}
     ${tr('Denne runde', teams[0].total, teams[1].total, 'sum')}${tr('I alt', game.scores[0], game.scores[1], 'sum')}</tbody></table>
-    <button class="btn main" data-act="${game.winner === null ? 'next' : 'quit'}">${game.winner === null ? 'Giv næste runde' : 'Nyt spil'}</button>`, false);
+    ${game.levels ? levelHTML(game.levels) : ''}
+    <button class="btn main" data-act="${game.winner === null ? 'next' : 'quit'}">${game.winner === null ? 'Giv næste runde' : 'Færdig'}</button>`, false);
 }
 
-const showMenu = () => open(`<h2>Menu</h2><p>Spillet gemmes i denne browser. Du kan lukke siden og fortsætte senere.</p>
+function levelHTML([before, after]) {
+  const a = Math.round(before), b = Math.round(after);
+  return `<p class="newlevel"><b>${b}</b><span>${b > a ? `Dit niveau er steget fra ${a}` : b < a ? `Dit niveau er faldet fra ${a}` : 'Dit niveau er det samme'}<small>Modstandernes niveau var ${game.difficulty}</small></span></p>`;
+}
+
+const showMenu = () => open(`<h2>Menu</h2><p>Modstandernes niveau er ${game.difficulty} (${bandOf(game.difficulty)}). Spillet gemmes hele tiden, så du kan fortsætte senere.</p>
   <h3>Tempo</h3>
   <div class="buttons tempo">${Object.entries(TEMPO).map(([k, [name]]) => `<button class="btn${k === tempo ? ' main' : ''}" data-tempo="${k}" aria-pressed="${k === tempo}">${name}</button>`).join('')}</div>
   <h3>Animationer</h3>
   <div class="buttons">${[['on', 'Til'], ['off', 'Fra']].map(([k, name]) => `<button class="btn${(k === 'on') === motion ? ' main' : ''}" data-motion="${k}" aria-pressed="${(k === 'on') === motion}">${name}</button>`).join('')}</div>
-  <div class="buttons"><button class="btn main" data-act="close">Spil videre</button><button class="btn" data-act="quit">Afslut spillet</button></div>`);
+  <div class="buttons"><button class="btn main" data-act="close">Spil videre</button><button class="btn" data-act="quit">Til forsiden</button></div>`);
 
 const showRules = () => open(`<h2>Sådan spiller du</h2>
   <p>Læg kort af samme værdi ud på bordet. Syv eller flere er en canasta. Den første side med 5.000 point vinder.</p>
@@ -364,19 +416,100 @@ const showRules = () => open(`<h2>Sådan spiller du</h2>
   <h3>Point</h3>
   <table><tbody>${[['Joker', 50], ['Es og toer', 20], ['8 til konge', 10], ['4 til 7 og sort treer', 5], ['Ren canasta', 500], ['Canasta med joker eller toer', 300], ['Lukning', 100], ['Lukning på én tur (skjult)', 200]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
   <p>Kort, du har tilbage på hånden, trækkes fra.</p>
+  <h3>Dit niveau</h3>
+  <p>Både du og modstanderne har et niveau fra 1 til 100. Dit stiger, når du vinder, og falder, når du taber. Slår du svære modstandere, stiger det mest. Med 4 spillere er Alma lige så god som modstanderne.</p>
   <div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`);
 
 /* ---------- input ---------- */
 
-const start = players => { run++; busy = false; game = { ...newGame(players), waiting: true }; ui = fresh(); step(); };
+const difficulty = () => (choice.auto ? Math.min(100, Math.max(1, Math.round(player.level))) : choice.difficulty);
+function choose(c) {
+  choice = { ...choice, ...c };
+  account.store.write('canasta-choice', choice);
+  render();
+}
+// Works without crypto.randomUUID, which older iPads lack.
+const newId = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+function start() {
+  run++;
+  busy = false;
+  game = { ...newGame(choice.players), id: newId(), difficulty: difficulty(), canastas: 0, closed: 0, waiting: true };
+  ui = fresh();
+  step();
+}
+
+/* ---------- login ---------- */
+
+const enter = p => { player = p; form = null; render(); };
+async function logout() {
+  if (account.unsent() && !confirm('Et spil er ikke sendt endnu, fordi du ikke er på nettet. Vil du logge ud alligevel?')) return;
+  run++;
+  clearTimeout(timer);
+  if (dialog.open) dialog.close();
+  account.signOut();
+  game = player = null;
+  form = { view: 'in' };
+  render();
+}
+async function fetchPlayer() {
+  try {
+    const p = await account.load();
+    offline = false;
+    if (p) enter(p);
+    else {
+      const m = account.metadata();
+      form = { view: 'player', names: !(m.first && m.last), values: { first: m.first, last: m.last } };
+      render();
+    }
+  } catch (e) {
+    offline = account.isOffline(e);
+    if (account.cachedPlayer()) enter(account.cachedPlayer());
+    else { form = { view: 'in', error: e.message }; render(); }
+  }
+}
+async function submit(values) {
+  const view = form.view;
+  form = { ...form, values: { ...form.values, ...values, password: undefined }, error: '', info: '', wait: true };
+  render();
+  try {
+    if (view === 'forgot') {
+      await account.forgot(values.email);
+      form = { view: 'in', values: form.values, info: 'Hvis mailen har en bruger, er der et link på vej.' };
+      return render();
+    }
+    if (view === 'player') {
+      const { first, last, experience } = form.values, level = EXPERIENCE.find(([id]) => id === experience)[1];
+      return enter(await account.createPlayer({ first_name: first.trim(), last_name: last.trim(), experience, start_level: level, level }));
+    }
+    if (view === 'reset') await account.newPassword(values.password);
+    else await account[view === 'up' ? 'signUp' : 'signIn']({ ...values, email: values.email.trim(), first: values.first?.trim(), last: values.last?.trim() });
+    await fetchPlayer();
+  } catch (e) {
+    form = { ...form, wait: false, error: e.message };
+    render();
+  }
+}
+async function boot() {
+  try {
+    if (await account.fromLink()) { form = { view: 'reset' }; return render(); }
+  } catch { /* an old link: log in as usual */ }
+  if (!account.userId()) { form = { view: 'in' }; return render(); }
+  app.innerHTML = `<main class="start">${LOGO}<p role="status">Henter dine spil …</p></main>`;
+  await fetchPlayer();
+}
 const ACTIONS = {
-  new4: () => start(4), new2: () => start(2),
   ready: () => { delete game.waiting; step(); },
   draw: () => play({ type: 'draw' }), take: takePile, meld: () => meld(), discard,
   undo: () => { ui.draft = []; ui.error = ''; render(); },
   rules: showRules, menu: showMenu, close: () => dialog.close(),
   next: () => { dialog.close(); play({ type: 'next' }); },
-  quit: () => { run++; busy = false; clear(); clearTimeout(timer); dialog.close(); game = null; ui = fresh(); save(); render(); }
+  resume: () => { const g = savedGame(); if (g) { run++; busy = false; game = g; ui = fresh(); step(); } },
+  new: () => (savedGame() ? open(`<h2>Start et nyt spil?</h2><p>Det spil, du er i gang med, bliver slettet. Det tæller ikke med i dit niveau.</p>
+    <div class="buttons"><button class="btn main" data-act="start">Start nyt spil</button><button class="btn" data-act="close">Fortryd</button></div>`) : start()),
+  start: () => { dialog.close(); start(); },
+  auto: () => choose({ auto: true }), stats: () => open(statsHTML(player, account.cachedGames())), logout,
+  // Back to the front page. A game in progress stays saved.
+  quit: () => { run++; busy = false; clear(); clearTimeout(timer); dialog.close(); if (game.winner !== null) save(); else { save(); player.current = game; } game = null; ui = fresh(); render(); }
 };
 
 document.addEventListener('click', e => {
@@ -405,8 +538,24 @@ document.addEventListener('click', e => {
     ui.error = '';
     render();
   }
+  else if (b.dataset.view) { form = { view: b.dataset.view, values: form.values }; render(); }
+  else if (b.dataset.level) choose({ auto: false, difficulty: Math.min(100, Math.max(1, difficulty() + +b.dataset.level)) });
+  else if (b.dataset.players) choose({ players: +b.dataset.players });
 });
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (!form.wait) submit(Object.fromEntries(new FormData(e.target)));
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'level') return;
+  // Only the numbers change while the finger is on the slider.
+  const d = +e.target.value, [b, name] = app.querySelector('output').children;
+  choice = { ...choice, auto: false, difficulty: d };
+  b.textContent = d;
+  name.textContent = bandOf(d);
+  app.querySelector('.odds').textContent = oddsText(player.level, d, choice.players);
+});
+document.addEventListener('change', e => { if (e.target.id === 'level') choose({}); });
 addEventListener('resize', () => game && !busy && render());
 
-if (game) step();
-else render();
+boot();

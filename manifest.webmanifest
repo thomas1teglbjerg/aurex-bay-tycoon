@@ -1,5 +1,5 @@
 {
-  "name": "Canasta", "short_name": "Canasta", "lang": "da", "start_url": "/", "display": "fullscreen",
+  "name": "Kanasta", "short_name": "Kanasta", "lang": "da", "start_url": "/", "display": "fullscreen",
   "background_color": "#04300f", "theme_color": "#0a0a0a",
   "icons": [
     { "src": "img/icon-180.png", "sizes": "180x180", "type": "image/png" },
