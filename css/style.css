@@ -2,7 +2,7 @@
 :root {
   --deep: #02200acc; --line: #c7a65680; --soft: #d5dcc8; --gold: #d0ae5c;
   --sun: #f2cf73; --card: #fffefa; --ink: #1b1e1c; --red: #b91f2b; --muted: #5c635e; --back: #7d1a24;
-  --cw: 92px; --ch: 132px; --r: 8px; --mw: 66px; --mh: 84px; --corner: 100px; --pad: 38px; --seat: 104px;
+  --cw: 92px; --ch: 132px; --r: 8px; --mw: 60px; --corner: 100px; --pad: 38px; --seat: 104px;
   font: 16px/1.4 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -62,27 +62,23 @@ h1, h2, p { margin: 0; }
 .side { min-height: 0; display: flex; flex-direction: column; }
 .side.theirs { justify-content: flex-end; }
 .side h2 { font-size: 14px; font-weight: 600; color: var(--soft); margin-bottom: 5px; text-align: center; }
-.melds { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.empty { color: var(--soft); font-size: 15px; }
-.meld { width: var(--mw); height: var(--mh); border-radius: var(--r); background: var(--card); color: var(--ink); position: relative; display: grid; place-content: center; text-align: center; line-height: 1.1; box-shadow: 2px 2px 0 #cfd3c8, 4px 4px 0 #a9b0a4, 5px 7px 8px #0007; }
-.meld b { font-size: 28px; }
-.meld small { font-size: 13px; color: var(--muted); font-weight: 600; white-space: nowrap; }
-.meld i { position: absolute; top: 6px; right: 6px; display: flex; gap: 3px; }
-.meld i u { width: 8px; height: 8px; border-radius: 50%; background: #1f6fb8; }
-.meld.canasta { color: #fff; background: var(--red); }
-.meld.canasta.mixed { background: var(--ink); }
-.meld.canasta small { color: #fff; }
-.meld.canasta i u { background: var(--sun); }
-.meld.red3 { color: var(--red); }
+.melds { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
+.need { font-weight: 500; margin-left: 10px; color: var(--gold); }
+.meld { display: flex; border-radius: var(--r); --r: 5px; }
+.meld .card { width: var(--mw); height: calc(var(--mw) * 1.4); box-shadow: -1px 0 3px #0005; }
+.meld .card + .card { margin-left: calc(var(--off, 16px) - var(--mw)); }
+.meld .card .c { font-size: calc(var(--mw) * .32); top: 3px; left: 3px; }
+.meld .card .s { font-size: calc(var(--mw) * .26); top: calc(var(--mw) * .38 + 2px); left: 3px; }
+.meld .card .m { font-size: calc(var(--mw) * .5); right: 4px; bottom: 2px; }
+.meld.canasta .front { background: var(--red); color: #fff; }
+.meld.canasta.mixed .front { background: var(--ink); }
 .meld.draft { outline: 2px dashed var(--sun); outline-offset: 2px; }
 button.meld.target { outline: 3px solid var(--sun); outline-offset: 1px; }
 
 .middle { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); column-gap: 14px; align-items: center; }
-.status, .note { position: relative; height: 100%; text-align: center; text-wrap: balance; display: flex; align-items: center; justify-content: center; padding: 0 6px; }
-.status { font-weight: 700; font-size: 18px; }
-.status::after, .note::after { content: ""; position: absolute; left: 0; right: 0; top: calc(50% + 34px); border-top: 1px solid var(--line); }
-.note { color: var(--soft); }
-.error { color: var(--sun); font-weight: 600; }
+.middle::before, .middle::after { content: ""; border-top: 1px solid var(--line); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.error { position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); z-index: 2; width: max-content; max-width: 100%; padding: 8px 16px; border-radius: 10px; background: var(--sun); color: var(--ink); font-weight: 600; text-align: center; }
 .stack { display: grid; justify-items: center; min-width: 128px; }
 .slot { width: calc(var(--cw) + 12px); height: calc(var(--ch) + 12px); border: 2px solid var(--gold); border-radius: 14px; display: grid; place-items: center; }
 .slot:disabled { cursor: default; }
@@ -98,7 +94,7 @@ button.meld.target { outline: 3px solid var(--sun); outline-offset: 1px; }
 .card.wild { background: #f7ebc8; }
 .card.back { background: repeating-linear-gradient(45deg, var(--back) 0 5px, #a5434b 5px 8px); border: 5px solid var(--card); }
 
-.mine { grid-area: mine; display: flex; align-items: flex-end; gap: 18px; padding: 0 56px 2px; }
+.mine { position: relative; grid-area: mine; display: flex; align-items: flex-end; gap: 18px; padding: 0 56px 2px; }
 .hand { flex: 1; min-width: 0; padding-top: 16px; }
 .row { display: flex; justify-content: center; margin-bottom: calc(var(--ch) * -.45); }
 .row:last-child { margin-bottom: 0; }
@@ -124,26 +120,18 @@ dialog .buttons .btn { flex: 1; }
 
 /* iPad in Safari with the toolbar, and iPad mini */
 @media (min-width: 700px) and (max-height: 790px) {
-  :root { --cw: 78px; --ch: 112px; --mh: 72px; }
+  :root { --cw: 78px; --ch: 112px; --mw: 54px; }
   .card .c { font-size: 24px; } .card .s { top: 30px; } .card .m { font-size: 38px; }
-  .meld b { font-size: 24px; }
 }
-/* Nine melds or more: smaller tiles, so they stay on one row on a small iPad */
-@media (min-width: 901px) and (max-width: 1100px) { .melds.many { --mw: 52px; gap: 6px; } .many .meld small { font-size: 12px; } }
-
 /* iPad held upright */
 @media (min-width: 700px) and (max-width: 900px) {
   :root { --spread: 140px; }
   .scores { padding-left: 44px; gap: 14px; } .tools { padding-right: 36px; }
-  .middle { grid-template-columns: 1fr 1fr; }
-  .stack:nth-child(2) { justify-self: end; } .stack:nth-child(3) { justify-self: start; }
-  .status, .note { grid-column: 1 / -1; order: 1; height: auto; } .status { margin-top: 12px; }
-  .status::after, .note::after { display: none; }
 }
 
 /* Phone */
 @media (max-width: 699px) {
-  :root { --cw: 50px; --ch: 72px; --r: 6px; --mw: 42px; --mh: 50px; --corner: 46px; --pad: 18px; --seat: 34px; --spread: 150px; }
+  :root { --cw: 50px; --ch: 72px; --r: 6px; --mw: 38px; --corner: 46px; --pad: 18px; --seat: 34px; --spread: 150px; }
   #app.table { grid-template: "scores scores tools" auto "top top top" auto "left felt right" minmax(0, 1fr) "mine mine mine" auto / var(--seat) minmax(0, 1fr) var(--seat); }
   .scores { padding: 4px 0 0 26px; gap: 14px; } .score b { font-size: 20px; } .score span { font-size: 12px; }
   .tools { padding: 0 18px 0 0; } .tools .icon { width: 44px; height: 44px; }
@@ -153,13 +141,10 @@ dialog .buttons .btn { flex: 1; }
   .seat.top .plate { display: flex; gap: 8px; align-items: baseline; padding: 3px 10px; }
   .seat:not(.top) .plate { writing-mode: vertical-rl; padding: 8px 4px; }
   .seat:not(.top) .plate :is(b, span) { display: inline; } .seat:not(.top) .plate span { margin-top: 6px; }
-  .felt { padding: 0 6px; gap: 8px; } .melds { gap: 6px; } .meld b { font-size: 18px; } .meld small { font-size: 11px; }
-  .meld i { top: 3px; right: 3px; gap: 1px; } .meld i u { width: 5px; height: 5px; }
-  .melds.many { --mw: 37px; --mh: 40px; gap: 5px; } .many .meld b { font-size: 16px; } .many .meld small { font-size: 10px; }
+  .felt { padding: 0 6px; gap: 8px; }
   .middle { grid-template-columns: 1fr 1fr; gap: 4px; }
+  .middle::before, .middle::after { display: none; }
   .stack { min-width: 0; } .stack .name { font-size: 10px; } .slot { border-radius: 10px; }
-  .status { grid-column: 1 / -1; order: 1; font-size: 15px; height: auto; } .note { grid-column: 1 / -1; order: 2; font-size: 13px; height: auto; min-height: 36px; }
-  .status::after, .note::after { display: none; }
   .card .c { font-size: 18px; top: 3px; left: 4px; } .card .s { font-size: 15px; top: 21px; left: 4px; } .card .m { font-size: 26px; right: 3px; bottom: 2px; }
   .fan .card { margin-right: -14px; }
   .mine { flex-direction: column; align-items: stretch; gap: 8px; padding: 0 4px 6px; }

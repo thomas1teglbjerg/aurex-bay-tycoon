@@ -129,10 +129,12 @@ const cls = c => `card${isRed(c) ? ' red' : ''}${isWild(c) ? ' wild' : ''}`;
 function meldHTML(rank, cards, { mine, draft } = {}) {
   const wild = cards.filter(isWild).length, full = isCanasta(cards);
   const what = `${pluralRank(rank)}, ${cards.length} kort, heraf ${wild} jokere eller toere${full ? (wild ? ', blandet canasta' : ', ren canasta') : ''}`;
-  const inner = `<b>${rank}</b><small>${cards.length} kort</small><i>${'<u></u>'.repeat(wild)}</i>`;
+  // Wild cards at the back, so a natural card shows the rank in front. A canasta gets a red or black front card.
+  const fan = [...cards.filter(isWild), ...cards.filter(c => !isWild(c))];
+  const inner = fan.map((c, i) => `<span class="${cls(c)}${full && i === fan.length - 1 ? ' front' : ''}">${face(c)}</span>`).join('');
   const css = `meld${full ? ' canasta' : ''}${full && wild ? ' mixed' : ''}${draft ? ' draft' : ''}`;
-  return mine ? `<button class="${css}${ui.sel.size ? ' target' : ''}" data-meld="${rank}" aria-label="Læg til ${what}">${inner}</button>`
-    : `<div class="${css}" role="img" aria-label="${what}">${inner}</div>`;
+  return mine ? `<button class="${css}${ui.sel.size ? ' target' : ''}" data-n="${cards.length}" data-meld="${rank}" aria-label="Læg til ${what}">${inner}</button>`
+    : `<div class="${css}" data-n="${cards.length}" role="img" aria-label="${what}">${inner}</div>`;
 }
 
 function sideHTML(team) {
@@ -141,9 +143,10 @@ function sideHTML(team) {
   const draft = mine ? ui.draft : [];
   const body = list.map(([r, m]) => meldHTML(r, m, { mine: mine && myTurn() })).join('')
     + draft.map(g => meldHTML(g.rank, g.cards, { mine: true, draft: true })).join('')
-    + (reds ? `<div class="meld red3" role="img" aria-label="${reds} røde treere"><b>3♥&#xFE0E;</b><small>${reds} kort</small></div>` : '');
-  const need = !list.length && !draft.length ? `<span class="empty">Første udlægning: ${minimumFor(game.scores[team])} point</span>` : '';
-  return `<section class="side ${mine ? 'ours' : 'theirs'}"><h2>${teamNames()[team]}</h2><div class="melds${list.length + draft.length + (reds ? 1 : 0) > 8 ? ' many' : ''}">${body}${need}</div></section>`;
+    + (reds ? `<div class="meld" data-n="${reds}" role="img" aria-label="${reds} røde treere">${game.reds[team].map(c => `<span class="${cls(c)}">${face(c)}</span>`).join('')}</div>` : '');
+  const min = minimumFor(game.scores[team]);
+  const need = list.length ? '' : `<span class="need">Første udlægning: ${draft.length ? `${sum(draft.flatMap(g => g.cards))} af ${min}` : min} point</span>`;
+  return `<section class="side ${mine ? 'ours' : 'theirs'}"><h2>${teamNames()[team]}${need}</h2><div class="melds">${body}</div></section>`;
 }
 
 function lastText() {
@@ -163,12 +166,6 @@ function statusText() {
   return 'Læg ud, og kassér et kort';
 }
 
-function noteHTML() {
-  if (ui.error) return `<span class="error">${ui.error}</span>`;
-  if (ui.draft.length) return `${sum(ui.draft.flatMap(g => g.cards))} af ${minimumFor(game.scores[teamOf(ME)])} point til første udlægning`;
-  return lastText();
-}
-
 // The other players sit left, across and right, with their cards face down.
 function seatHTML(seat) {
   const place = game.players === 2 ? 'top' : ['', 'left', 'top', 'right'][seat], n = game.hands[seat].length;
@@ -176,6 +173,28 @@ function seatHTML(seat) {
   return `<div class="seat ${place}${game.turn === seat && game.phase !== 'over' ? ' on' : ''}" role="img" aria-label="${names()[seat]}${partner ? ', din makker' : ''}, ${n} kort">
     <div class="plate"><b>${names()[seat]}</b><span>${n} kort</span></div>
     <div class="backs" style="--n:${Math.max(n - 1, 1)}">${'<i></i>'.repeat(n)}</div></div>`;
+}
+
+// Spreads the melds as far as the room allows: first less spread, then smaller cards.
+function fitMelds(box) {
+  const counts = [...box.children].map(e => +e.dataset.n);
+  if (!counts.length) return;
+  const css = getComputedStyle(document.documentElement), base = parseFloat(css.getPropertyValue('--mw'));
+  const width = box.clientWidth, height = box.parentElement.clientHeight - box.parentElement.firstElementChild.offsetHeight - 8;
+  const set = (w, off) => { box.style.setProperty('--mw', `${w}px`); box.style.setProperty('--off', `${off}px`); };
+  for (let w = base; w >= 24; w -= 2) {
+    const rows = Math.max(1, Math.floor((height + 8) / (w * 1.4 + 8)));
+    for (let off = Math.round(w * 0.4); off >= 5; off--) {
+      let row = 1, x = 0;
+      for (const n of counts) {
+        const own = w + (n - 1) * off;
+        if (x && x + 10 + own > width) { row++; x = 0; }
+        x += (x ? 10 : 0) + own;
+      }
+      if (row <= rows) return set(w, off);
+    }
+  }
+  set(24, 5);
 }
 
 function handHTML() {
@@ -214,14 +233,14 @@ function render() {
     <main class="felt">
       ${sideHTML(1)}
       <div class="middle">
-        <p class="status" role="status">${statusText()}</p>
         <div class="stack"><button class="slot${draw ? ' live' : ''}" data-act="draw" ${draw ? '' : 'disabled'} aria-label="${game.stock.length ? 'Træk fra trækbunken' : 'Afslut runden'}">${game.stock.length ? '<span class="card back"></span>' : ''}</button><span class="name">Trækbunke</span><small>${game.stock.length} kort</small></div>
         <div class="stack"><button class="slot${canTake ? ' live' : ''}" data-act="take" ${canTake ? '' : 'disabled'} aria-label="Tag kasseringsbunken${top === undefined ? '' : `, øverst ligger ${label(top)}`}">${top === undefined ? '' : `<span class="${cls(top)}">${face(top)}</span>`}</button><span class="name">Kasseringsbunke</span><small>${game.pile.length} kort${frozen ? ', frossen' : ''}</small></div>
-        <p class="note" role="status">${noteHTML()}</p>
       </div>
       ${sideHTML(0)}
     </main>
+    <p class="sr" role="status">${statusText()}. ${lastText()}</p>
     <section class="mine" aria-label="Din hånd">
+      ${ui.error ? `<p class="error" role="alert">${ui.error}</p>` : ''}
       <div class="hand"></div>
       <div class="actions">
         ${ui.draft.length ? '<button class="btn" data-act="undo">Tag tilbage</button>' : ''}
@@ -230,6 +249,7 @@ function render() {
       </div>
     </section>`;
   app.querySelector('.hand').innerHTML = handHTML(); // needs the measured width
+  app.querySelectorAll('.melds').forEach(fitMelds);
   if (key) app.querySelector(`[data-${key}="${focus[key]}"]`)?.focus({ preventScroll: true });
 }
 
