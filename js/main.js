@@ -5,6 +5,7 @@ import {
 import { safeMove } from '../supabase/functions/_shared/bot.js';
 import { chooseMove, nextLevel, bandOf, EXPERIENCE } from '../supabase/functions/_shared/level.js';
 import * as account from './account.js';
+import { CUP, confetti } from './party.js';
 import { esc, LOGO, loginHTML, profileHTML, homeHTML, statsHTML, oddsText } from './screens.js';
 import { snapshot, animate, clear, CLOSE_TURN } from './anim.js';
 
@@ -97,7 +98,7 @@ function step() {
   clear();
   clearTimeout(timer);
   if (game.waiting) return; // nothing moves until the player presses Klar
-  if (game.phase === 'over') timer = setTimeout(showResult, closedByDiscard(game) ? 2500 : 1200) /* time to see the closing card */;
+  if (game.phase === 'over') timer = setTimeout(game.winner === teamOf(ME) ? showWin : showResult, closedByDiscard(game) ? 2500 : 1200) /* time to see the closing card */;
   else if (game.turn !== ME) timer = setTimeout(botStep, PAUSE * speed());
 }
 
@@ -385,7 +386,8 @@ function renderStart() {
 
 /* ---------- dialogs ---------- */
 
-function open(html, closable = true) {
+function open(html, closable = true, css = '') {
+  dialog.className = css;
   dialog.innerHTML = html;
   dialog.oncancel = e => { if (!closable) e.preventDefault(); };
   if (!dialog.open) dialog.showModal();
@@ -403,6 +405,18 @@ function showResult() {
     ${tr('Denne runde', teams[0].total, teams[1].total, 'sum')}${tr('I alt', game.scores[0], game.scores[1], 'sum')}</tbody></table>
     ${game.levels ? levelHTML(game.levels) : ''}
     <button class="btn main" data-act="${game.winner === null ? 'next' : 'quit'}">${game.winner === null ? 'Giv næste runde' : 'Færdig'}</button>`, false);
+}
+
+// The player's side has won the whole game.
+function showWin() {
+  const [us, them] = game.scores, [before, after] = game.levels || [], b = Math.round(after);
+  open(`<canvas aria-hidden="true"></canvas><div class="party">
+    <div class="shine">${CUP}</div>
+    <h2>${game.players === 2 ? 'Du' : 'I'} har vundet spillet!</h2>
+    <p class="final"><b>${num(us)}</b> mod ${num(them)} point</p>
+    ${game.levels ? `<p class="rise">Dit niveau er ${b > Math.round(before) ? `steget fra ${Math.round(before)} til <b>${b}</b>` : `<b>${b}</b>`}</p>` : ''}
+    <div class="buttons"><button class="btn main" data-act="quit">Færdig</button><button class="btn line" data-act="points">Se pointene</button></div></div>`, false, motion ? 'win' : 'win still');
+  if (motion) confetti(dialog.querySelector('canvas'));
 }
 
 function levelHTML([before, after]) {
@@ -547,6 +561,7 @@ const ACTIONS = {
   resume: () => { const g = savedGame(); if (g) { run++; busy = false; game = g; ui = fresh(); step(); } },
   new: () => (savedGame() ? open(`<h2>Start et nyt spil?</h2><p>Det spil, du er i gang med, bliver slettet. Det tæller ikke med i dit niveau.</p>
     <div class="buttons"><button class="btn main" data-act="start">Start nyt spil</button><button class="btn" data-act="close">Fortryd</button></div>`) : start()),
+  points: () => showResult(),
   start: () => { dialog.close(); start(); },
   profile: () => open(profileHTML(player)),
   news: () => { account.store.write('canasta-news-players', true); render(); },

@@ -20,6 +20,7 @@ A web app for classic Canasta against the computer: 4 players in partnerships or
 - Going out is called "at lukke spillet" / "lukning" (owner's wish), never "gå ud". A last card that is discarded (`closedByDiscard`) lies face down and askew on the pile.
 - Whose turn it is shows only on the name plates (yours sits above the buttons and says what to do). No glowing rings around the piles or melds (owner's wish).
 - Every round waits (`game.waiting`) until the player presses Klar, and everyone's first turn in a round is played slower than the chosen tempo (`FIRST` in main.js); both are the owner's wish.
+- Winning the whole game shows `showWin()`: a full-screen celebration (`js/party.js`: the cup and the confetti on a canvas), with the points one tap away. With animations off it stands still. Losing shows the ordinary result.
 - Keep the card faces as they are (owner's decision): A K Q J, JO, same sizes.
 - The app is called Kanasta, as in the owner's logo (`img/logo.webp`, cut free of its background; login and front page). In the game and the rules it is still a "canasta".
 - Card backs are the owner's artwork: `img/back.jpg`, `back-small.jpg` (other players' hands) and `back-side.jpg` (rotated, for left and right).

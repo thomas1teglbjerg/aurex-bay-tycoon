@@ -164,6 +164,27 @@ dialog thead th, dialog tr.sum > * { font-weight: 700; }
 dialog .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 dialog .buttons .btn { flex: 1; }
 
+/* The game is won */
+dialog.win { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; padding: 0; color: #fff; background: radial-gradient(circle at 50% 38%, #14602c, #04300f 55%, #011a07); overflow: hidden; }
+.win canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.party { position: relative; height: 100%; overflow: hidden; display: grid; justify-items: center; align-content: safe center; padding: 20px; text-align: center; }
+.shine { position: relative; display: grid; place-items: center; }
+.shine::before { content: ''; position: absolute; width: min(150vmin, 1100px); aspect-ratio: 1; border-radius: 50%; background: repeating-conic-gradient(#f2cf7326 0 7deg, #0000 7deg 20deg); -webkit-mask: radial-gradient(#000 10%, #0000 66%); mask: radial-gradient(#000 10%, #0000 66%); animation: rays 40s linear infinite; }
+.cup { position: relative; height: min(36dvh, 330px); width: auto; filter: drop-shadow(0 14px 18px #0009); animation: cup .9s cubic-bezier(.2, 1.5, .4, 1) .15s both; }
+.party > :not(.shine) { position: relative; z-index: 3; animation: rise .6s ease-out both; }
+.party h2 { font-family: Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif; font-size: clamp(40px, 8.4vw, 92px); font-weight: 700; line-height: 1.05; letter-spacing: -.01em; margin: 14px 0 10px; color: var(--sun); background: linear-gradient(#fff3c8, #f2cf73 45%, #c8943a); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation-delay: .55s; }
+.party .final { font-size: 22px; animation-delay: .8s; } .final b { font-size: 30px; }
+.party .rise { font-size: 19px; color: var(--soft); animation-delay: .95s; } .rise b { color: var(--sun); font-size: 24px; }
+.win .buttons { width: min(420px, 100%); margin-top: 24px; animation-delay: 1.1s; } .win .buttons .btn { min-height: 56px; font-size: 19px; }
+@media (max-height: 500px) {
+  .party { padding: 8px 20px; } .cup { height: 30dvh; } .party h2 { font-size: 40px; margin: 4px 0 2px; }
+  .party .final { font-size: 18px; } .final b { font-size: 22px; } .party .rise { font-size: 16px; } .win .buttons { margin-top: 10px; } .win .buttons .btn { min-height: 48px; }
+}
+.still, .still * , .still .shine::before { animation: none !important; }
+@keyframes cup { from { transform: scale(0) rotate(-14deg); } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes rays { to { transform: rotate(1turn); } }
+
 /* Statistics and level */
 .figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
 .figures b { display: block; font-size: 32px; line-height: 1.2; font-variant-numeric: tabular-nums; }
