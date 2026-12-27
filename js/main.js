@@ -3,8 +3,9 @@ import {
   isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked
 } from '../supabase/functions/_shared/engine.js';
 import { botMove, safeMove } from '../supabase/functions/_shared/bot.js';
+import { snapshot, animate, clear } from './anim.js';
 
-const ME = 0, KEY = 'canasta-game', PAUSE = 900;
+const ME = 0, KEY = 'canasta-game', PAUSE = 800; // ms before a computer player's next move
 const ORDER = ['JOKER', '2', 'A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3'];
 const SUITS = { S: '♠', H: '♥', D: '♦', C: '♣' }, SUIT_NAMES = { S: 'spar', H: 'hjerter', D: 'ruder', C: 'klør' };
 const FULL = { A: 'es', J: 'knægt', Q: 'dame', K: 'konge' };
@@ -12,6 +13,11 @@ const app = document.getElementById('app'), dialog = document.getElementById('di
 
 let game = load();
 let ui = fresh(), timer = 0;
+let busy = false, run = 0; // busy: cards are moving; run: goes up when a game is started or left
+const TEMPO = { slow: ['Roligt', 1.5], normal: ['Normalt', 1], fast: ['Hurtigt', 0.5] };
+let tempo = 'normal';
+try { tempo = TEMPO[localStorage.getItem('canasta-tempo')] ? localStorage.getItem('canasta-tempo') : 'normal'; } catch { /* use the default */ }
+const speed = () => TEMPO[tempo][1];
 function fresh() { return { sel: new Set(), draft: [], error: '', got: [] }; }
 
 function load() {
@@ -26,7 +32,7 @@ function save() {
 
 const names = () => (game.players === 2 ? ['Dig', 'Rosa'] : ['Dig', 'Hugo', 'Alma', 'Rosa']);
 const teamNames = () => (game.players === 2 ? ['Dig', 'Rosa'] : ['Dig og Alma', 'Hugo og Rosa']);
-const myTurn = () => game.turn === ME && game.phase !== 'over';
+const myTurn = () => !busy && game.turn === ME && game.phase !== 'over';
 const num = n => n.toLocaleString('da');
 const nameOf = r => FULL[r] || `${r}'er`;
 const label = c => (c >= 104 ? 'Joker' : `${SUIT_NAMES[suitOf(c)]} ${FULL[rankOf(c)] || rankOf(c)}`);
@@ -35,31 +41,57 @@ const short = c => (c >= 104 ? 'en joker' : rankOf(c) + SUITS[suitOf(c)] + '\uFE
 /* ---------- play ---------- */
 
 function play(move) {
+  if (busy) return false;
+  let next;
   try {
-    game = apply(game, ME, move);
-    ui = fresh();
-    if (move.type === 'draw') ui.got = game.last.cards || [];
+    next = apply(game, ME, move);
   } catch (e) {
     ui.error = e.message;
     render();
     return false;
   }
-  step();
+  show(next);
   return true;
+}
+
+// Puts a new state on the table and lets the cards travel there.
+async function show(next) {
+  const prev = game, mine = next.turn === ME || next.last?.seat === ME, id = run;
+  const cardWidth = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw'));
+  const before = snapshot(cardWidth);
+  clearTimeout(timer);
+  game = next;
+  const got = ui.got;
+  ui = fresh();
+  if (next.last?.seat === ME && next.last.type === 'draw') ui.got = next.last.cards || [];
+  else if (mine && next.phase === 'play') ui.got = got;
+  save();
+  if (next.last && next.round === prev.round) {
+    busy = true;
+    render();
+    await animate(prev, next, before, snapshot(cardWidth), {
+      me: ME, cardWidth, tempo: speed(), face: c => `<span class="${cls(c)}">${face(c)}</span>`
+    });
+    if (id !== run) return;
+    busy = false;
+  }
+  step();
 }
 
 function step() {
   save();
   render();
+  clear();
   clearTimeout(timer);
-  if (game.phase === 'over') timer = setTimeout(showResult, 700);
-  else if (game.turn !== ME) timer = setTimeout(botStep, PAUSE);
+  if (game.phase === 'over') timer = setTimeout(showResult, 1200);
+  else if (game.turn !== ME) timer = setTimeout(botStep, PAUSE * speed());
 }
 
 function botStep() {
   const v = viewFor(game, game.turn);
-  try { game = apply(game, game.turn, botMove(v)); } catch { game = apply(game, game.turn, safeMove(v)); }
-  step();
+  let next;
+  try { next = apply(game, game.turn, botMove(v)); } catch { next = apply(game, game.turn, safeMove(v)); }
+  show(next);
 }
 
 const handLeft = () => {
@@ -128,24 +160,25 @@ const cls = c => `card${isRed(c) ? ' red' : ''}${isWild(c) ? ' wild' : ''}`;
 
 // One card face up; the ones under it only show their edge. Wild cards lie at the bottom.
 const stackHTML = (cards, full = false) => cards.map((c, i) => (i < cards.length - 1
-  ? `<span class="card${isWild(c) ? ' wild' : ''}"></span>` : `<span class="${cls(c)}${full ? ' front' : ''}">${face(c)}</span>`)).join('');
+  ? `<span class="card${isWild(c) ? ' wild' : ''}" data-id="${c}"></span>` : `<span data-id="${c}" class="${cls(c)}${full ? ' front' : ''}">${face(c)}</span>`)).join('');
 
-function meldHTML(rank, cards, { mine, draft } = {}) {
+function meldHTML(rank, cards, { team, mine, draft } = {}) {
   const wild = cards.filter(isWild).length, full = isCanasta(cards);
   const what = `${pluralRank(rank)}, ${cards.length} kort, heraf ${wild} jokere eller toere${full ? (wild ? ', blandet canasta' : ', ren canasta') : ''}`;
   const inner = stackHTML([...cards.filter(isWild), ...cards.filter(c => !isWild(c))], full);
   const css = `meld${full ? ' canasta' : ''}${full && wild ? ' mixed' : ''}${draft ? ' draft' : ''}`;
-  return mine ? `<button class="${css}${ui.sel.size ? ' target' : ''}" data-n="${cards.length}" data-meld="${rank}" aria-label="Læg til ${what}">${inner}</button>`
-    : `<div class="${css}" data-n="${cards.length}" role="img" aria-label="${what}">${inner}</div>`;
+  const id = draft ? '' : ` data-stack="${team}-${rank}"`;
+  return mine ? `<button${id} class="${css}${ui.sel.size ? ' target' : ''}" data-n="${cards.length}" data-meld="${rank}" aria-label="Læg til ${what}">${inner}</button>`
+    : `<div${id} class="${css}" data-n="${cards.length}" role="img" aria-label="${what}">${inner}</div>`;
 }
 
 function sideHTML(team) {
   const mine = team === teamOf(ME), reds = game.reds[team].length;
   const list = Object.entries(game.melds[team]).sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));
   const draft = mine ? ui.draft : [];
-  const body = list.map(([r, m]) => meldHTML(r, m, { mine: mine && myTurn() })).join('')
-    + draft.map(g => meldHTML(g.rank, g.cards, { mine: true, draft: true })).join('')
-    + (reds ? `<div class="meld" data-n="${reds}" role="img" aria-label="${reds} røde treere">${stackHTML(game.reds[team])}</div>` : '');
+  const body = list.map(([r, m]) => meldHTML(r, m, { team, mine: mine && myTurn() })).join('')
+    + draft.map(g => meldHTML(g.rank, g.cards, { mine: !busy, draft: true })).join('')
+    + (reds ? `<div class="meld" data-stack="${team}-R" data-n="${reds}" role="img" aria-label="${reds} røde treere">${stackHTML(game.reds[team])}</div>` : '');
   const min = minimumFor(game.scores[team]);
   const need = list.length ? '' : `<span class="need">Første udlægning: ${draft.length ? `${sum(draft.flatMap(g => g.cards))} af ${min}` : min} point</span>`;
   return `<section class="side ${mine ? 'ours' : 'theirs'}"><h2>${teamNames()[team]}${need}</h2><div class="melds">${body}</div></section>`;
@@ -172,7 +205,7 @@ function statusText() {
 function seatHTML(seat) {
   const place = game.players === 2 ? 'top' : ['', 'left', 'top', 'right'][seat], n = game.hands[seat].length;
   const partner = game.players === 4 && seat === 2;
-  return `<div class="seat ${place}${game.turn === seat && game.phase !== 'over' ? ' on' : ''}" role="img" aria-label="${names()[seat]}${partner ? ', din makker' : ''}, ${n} kort">
+  return `<div data-seat="${seat}" class="seat ${place}${(busy ? game.last?.seat : game.turn) === seat && (busy || game.phase !== 'over') ? ' on' : ''}" role="img" aria-label="${names()[seat]}${partner ? ', din makker' : ''}, ${n} kort">
     <div class="plate"><b>${names()[seat]}</b><span>${n} kort</span></div>
     <div class="backs" style="--n:${Math.max(n - 1, 1)}">${'<i></i>'.repeat(n)}</div></div>`;
 }
@@ -288,6 +321,8 @@ function showResult() {
 }
 
 const showMenu = () => open(`<h2>Menu</h2><p>Spillet gemmes i denne browser. Du kan lukke siden og fortsætte senere.</p>
+  <h3>Tempo</h3>
+  <div class="buttons tempo">${Object.entries(TEMPO).map(([k, [name]]) => `<button class="btn${k === tempo ? ' main' : ''}" data-tempo="${k}" aria-pressed="${k === tempo}">${name}</button>`).join('')}</div>
   <div class="buttons"><button class="btn main" data-act="close">Spil videre</button><button class="btn" data-act="quit">Afslut spillet</button></div>`);
 
 const showRules = () => open(`<h2>Sådan spiller du</h2>
@@ -315,19 +350,27 @@ const showRules = () => open(`<h2>Sådan spiller du</h2>
 
 /* ---------- input ---------- */
 
-const start = players => { game = newGame(players); ui = fresh(); step(); };
+const start = players => { run++; busy = false; game = newGame(players); ui = fresh(); step(); };
 const ACTIONS = {
   new4: () => start(4), new2: () => start(2),
   draw: () => play({ type: 'draw' }), take: takePile, meld: () => meld(), discard,
   undo: () => { ui.draft = []; ui.error = ''; render(); },
   rules: showRules, menu: showMenu, close: () => dialog.close(),
   next: () => { dialog.close(); play({ type: 'next' }); },
-  quit: () => { clearTimeout(timer); dialog.close(); game = null; ui = fresh(); save(); render(); }
+  quit: () => { run++; busy = false; clear(); clearTimeout(timer); dialog.close(); game = null; ui = fresh(); save(); render(); }
 };
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
+  if (b.dataset.tempo) {
+    tempo = b.dataset.tempo;
+    try { localStorage.setItem('canasta-tempo', tempo); } catch { /* not remembered */ }
+    showMenu();
+    dialog.querySelector(`[data-tempo=${tempo}]`).focus();
+    return;
+  }
+  if (busy && !['rules', 'menu', 'close', 'quit'].includes(b.dataset.act)) return;
   if (b.dataset.act) ACTIONS[b.dataset.act]();
   else if (b.dataset.meld) meld(b.dataset.meld);
   else if (b.dataset.card) {
@@ -337,7 +380,7 @@ document.addEventListener('click', e => {
     render();
   }
 });
-addEventListener('resize', () => game && render());
+addEventListener('resize', () => game && !busy && render());
 
 if (game) step();
 else render();

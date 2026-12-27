@@ -10,6 +10,7 @@ A web app for classic Canasta against the computer: 4 players in partnerships or
 - iPad in landscape is the primary screen, then iPad portrait, then phone. One player sits on each side of the table: you at the bottom, then clockwise left, top (partner), right. With 2 players the opponent sits at the top.
 - The table is `img/table.jpg`, the owner's artwork with the pile slots and lines removed. It is a `border-image` on `#app` (corners keep their shape at any screen size); slots, labels and lines are drawn in CSS in the same gold.
 - Melds are vertical stacks: the front card is face up and each card under it shows only a blank edge (owner's wish); `fitMelds` shrinks the edges, then the cards, to fit. No commentary in the middle of the table (owner's wish): status text is for screen readers only, and refused moves show a short message above the hand.
+- Every move is animated by `js/anim.js`: it compares where each card was and is, so new moves need no extra code. `show()` in main.js locks input (`busy`) while cards move. Keep the pace calm; the player picks a tempo in the menu.
 - Card backs are the owner's artwork: `img/back.jpg`, `back-small.jpg` (other players' hands) and `back-side.jpg` (rotated, for left and right).
 - The players are mainly older people: large, plain card faces and easy reading come before decoration.
 - Cards are numbers 0–107 (two decks, then four jokers).
