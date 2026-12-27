@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../supabase/functions/_shared/engine.js';
+import { botMove, safeMove } from '../supabase/functions/_shared/bot.js';
+
+const seeded = a => () => {
+  a = (a + 0x6d2b79f5) | 0;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+// n-th copy of a rank: suits in the order S H D C, then the second deck
+const c = (rank, n = 0) => (rank === 'JOKER' ? 104 + n : RANKS.indexOf(rank) + 13 * n);
+const many = (rank, n, from = 0) => Array.from({ length: n }, (_, i) => c(rank, from + i));
+const table = (over = {}) => ({
+  ...E.newGame(4, seeded(1)), turn: 0, phase: 'play', pile: [c('9')], melds: [{}, {}], reds: [[], []],
+  hands: [[], [c('4')], [c('4', 1)], [c('4', 2)]], ...over
+});
+const hand = h => [h, [c('4')], [c('4', 1)], [c('4', 2)]];
+
+test('the deal: 108 cards, no red threes in hand, a playable top card', () => {
+  for (const n of [2, 4]) for (let i = 0; i < 50; i++) {
+    const s = E.newGame(n, seeded(i));
+    assert.equal(new Set([...s.stock, ...s.pile, ...s.hands.flat(), ...s.reds.flat()]).size, 108);
+    assert.ok(s.hands.every(h => h.length === E.RULES.DEAL[n] && !h.some(E.isRed3)));
+    assert.ok(!E.isWild(s.pile.at(-1)) && !E.isRed3(s.pile.at(-1)));
+  }
+});
+
+test('the first meld needs its minimum', () => {
+  const s = table({ hands: hand([...many('5', 3), ...many('K', 4), c('6'), c('7')]) });
+  assert.throws(() => E.apply(s, 0, { type: 'meld', groups: [{ rank: '5', cards: many('5', 3) }] }), /needs 50/);
+  const ok = E.apply(s, 0, { type: 'meld', groups: [{ rank: '5', cards: many('5', 3) }, { rank: 'K', cards: many('K', 4) }] });
+  assert.equal(ok.hands[0].length, 2);
+  assert.equal(s.hands[0].length, 9, 'the old state is untouched');
+  assert.deepEqual([-5, 0, 1495, 1500, 2995, 3000].map(E.minimumFor), [15, 50, 50, 90, 90, 120]);
+});
+
+test('melds need two naturals and at most three wild cards', () => {
+  const s = table({ hands: hand([...many('A', 2), ...many('2', 4), c('6'), c('7')]) });
+  const meld = cards => E.apply(s, 0, { type: 'meld', groups: [{ rank: 'A', cards }] });
+  assert.throws(() => meld([c('A'), c('2'), c('2', 1)]), /2 natural/);
+  assert.throws(() => meld([...many('A', 2), ...many('2', 4)]), /at most 3/);
+  assert.equal(meld([...many('A', 2), ...many('2', 3)]).melds[0].A.length, 5);
+});
+
+test('taking the pile: open, frozen and before the first meld', () => {
+  const base = { phase: 'draw', pile: [c('7'), c('8'), c('9')] };
+  const mine = [c('9', 1), c('2'), c('6'), c('5')];
+  const opened = [{ K: many('K', 3) }, {}];
+  const take = (s, cards, extra) => E.apply(s, 0, { type: 'take', cards, extra });
+  const free = table({ ...base, melds: opened, hands: hand(mine) });
+  assert.equal(take(free, [c('9', 1), c('2')]).melds[0]['9'].length, 3);
+  const frozen = table({ ...base, pile: [c('2', 3), c('9')], melds: opened, hands: hand(mine) });
+  assert.throws(() => take(frozen, [c('9', 1), c('2')]), /frozen/);
+  assert.throws(() => take(table({ ...base, hands: hand(mine) }), [c('9', 1), c('2')]), /two natural/);
+  // only the top card counts towards the minimum, together with cards from the hand
+  const first = table({ ...base, hands: hand([c('9', 1), c('9', 2), ...many('Q', 3)]) });
+  assert.throws(() => take(first, [c('9', 1), c('9', 2)]), /needs 50/);
+  const done = take(first, [c('9', 1), c('9', 2)], [{ rank: 'Q', cards: many('Q', 3) }]);
+  assert.deepEqual(done.hands[0], [c('7'), c('8')]);
+  const joins = table({ ...base, melds: [{ 9: many('9', 3, 4) }, {}], hands: hand([c('5'), c('6')]) });
+  assert.equal(take(joins, []).melds[0]['9'].length, 4);
+  for (const top of [c('3'), c('2'), c('JOKER')]) {
+    assert.throws(() => take(table({ ...base, pile: [top], melds: opened, hands: hand(mine) }), []), /blocks/);
+  }
+});
+
+test('going out needs a canasta and is scored', () => {
+  const no = table({ melds: [{ K: many('K', 3) }, {}], hands: hand([c('K', 3), c('5')]) });
+  assert.throws(() => E.apply(no, 0, { type: 'meld', groups: [{ rank: 'K', cards: [c('K', 3)] }] }), /Keep at least 2/);
+  const s = table({
+    melds: [{ K: many('K', 6) }, {}], reds: [[c('3', 1)], [c('3', 2)]], laid: [0, null, null, null], turnNo: 8,
+    hands: hand([c('K', 6), c('5')])
+  });
+  const mid = E.apply(s, 0, { type: 'meld', groups: [{ rank: 'K', cards: [c('K', 6)] }] });
+  const end = E.apply(mid, 0, { type: 'discard', card: c('5') });
+  assert.deepEqual(end.result.teams[0], { cards: 70, canastas: 500, reds: 100, out: 100, hand: -5, total: 765 });
+  assert.deepEqual(end.result.teams[1], { cards: 0, canastas: 0, reds: -100, out: 0, hand: -10, total: -110 });
+});
+
+test('going out concealed is worth 200', () => {
+  const s = table({ hands: hand([...many('K', 7), c('5')]) });
+  const mid = E.apply(s, 0, { type: 'meld', groups: [{ rank: 'K', cards: many('K', 7) }] });
+  assert.equal(E.apply(mid, 0, { type: 'discard', card: c('5') }).result.teams[0].out, 200);
+  const partner = table({ melds: [{ K: many('K', 3) }, {}], before: ['K'], hands: hand([...many('K', 4, 3), c('5')]) });
+  const added = E.apply(partner, 0, { type: 'meld', groups: [{ rank: 'K', cards: many('K', 4, 3) }] });
+  assert.equal(E.apply(added, 0, { type: 'discard', card: c('5') }).result.teams[0].out, 100);
+});
+
+test('black threes only when going out', () => {
+  const threes = [c('3', 0), c('3', 3), c('3', 4)], groups = [{ rank: '3', cards: threes }];
+  const melds = [{ K: many('K', 7) }, {}];
+  assert.throws(() => E.apply(table({ melds, hands: hand([...threes, c('5'), c('6')]) }), 0, { type: 'meld', groups }), /go out/);
+  assert.equal(E.apply(table({ melds, hands: hand(threes) }), 0, { type: 'meld', groups }).phase, 'over');
+});
+
+test('an empty stock ends the round', () => {
+  const s = E.apply(table({ phase: 'draw', stock: [] }), 0, { type: 'draw' });
+  assert.equal(s.phase, 'over');
+  assert.equal(s.result.out, null);
+});
+
+test('a view hides other hands and the stock', () => {
+  const v = E.viewFor(E.newGame(4, seeded(3)), 2);
+  assert.ok(!('hands' in v) && !('stock' in v));
+  assert.equal(v.counts.length, 4);
+});
+
+test('bots play whole games to the end without illegal moves', () => {
+  for (const n of [2, 4]) {
+    let refused = 0, rounds = 0, outs = 0;
+    for (let g = 0; g < 100; g++) {
+      const rng = seeded(g * 7 + n);
+      let s = E.newGame(n, rng), moves = 0;
+      while (s.winner === null) {
+        assert.ok(++moves < 30000, 'the game must end');
+        if (s.phase === 'over') {
+          s = E.apply(s, 0, { type: 'next' }, rng);
+          continue;
+        }
+        const v = E.viewFor(s, s.turn);
+        try { s = E.apply(s, s.turn, botMove(v), rng); } catch { refused++; s = E.apply(s, s.turn, safeMove(v), rng); }
+        const all = [...s.stock, ...s.pile, ...s.hands.flat(), ...s.reds.flat(), ...s.melds.flatMap(m => Object.values(m).flat())];
+        assert.equal(all.length, 108);
+        assert.equal(new Set(all).size, 108);
+        if (s.phase === 'over') { rounds++; if (s.result.out !== null) outs++; }
+      }
+    }
+    console.log(`${n} players: ${rounds} rounds, ${outs} ended by going out, ${refused} refused bot moves`);
+    assert.equal(refused, 0);
+    assert.ok(outs > rounds / 2);
+  }
+});
