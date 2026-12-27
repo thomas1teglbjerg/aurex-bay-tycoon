@@ -15,8 +15,9 @@ let game = load();
 let ui = fresh(), timer = 0;
 let busy = false, run = 0; // busy: cards are moving; run: goes up when a game is started or left
 const TEMPO = { slow: ['Roligt', 1.5], normal: ['Normalt', 1], fast: ['Hurtigt', 0.5] };
-let tempo = 'normal';
+let tempo = 'normal', motion = true; // motion is the player's own choice in the menu, not the device setting
 try { tempo = TEMPO[localStorage.getItem('canasta-tempo')] ? localStorage.getItem('canasta-tempo') : 'normal'; } catch { /* use the default */ }
+try { motion = localStorage.getItem('canasta-motion') !== 'off'; } catch { /* use the default */ }
 const speed = () => TEMPO[tempo][1];
 function fresh() { return { sel: new Set(), draft: [], error: '', got: [] }; }
 
@@ -70,7 +71,7 @@ async function show(next) {
     busy = true;
     render();
     await animate(prev, next, before, snapshot(cardWidth), {
-      me: ME, cardWidth, tempo: speed(), face: c => `<span class="${cls(c)}">${face(c)}</span>`
+      me: ME, cardWidth, motion, tempo: speed(), face: c => `<span class="${cls(c)}">${face(c)}</span>`
     });
     if (id !== run) return;
     busy = false;
@@ -323,6 +324,8 @@ function showResult() {
 const showMenu = () => open(`<h2>Menu</h2><p>Spillet gemmes i denne browser. Du kan lukke siden og fortsætte senere.</p>
   <h3>Tempo</h3>
   <div class="buttons tempo">${Object.entries(TEMPO).map(([k, [name]]) => `<button class="btn${k === tempo ? ' main' : ''}" data-tempo="${k}" aria-pressed="${k === tempo}">${name}</button>`).join('')}</div>
+  <h3>Animationer</h3>
+  <div class="buttons">${[['on', 'Til'], ['off', 'Fra']].map(([k, name]) => `<button class="btn${(k === 'on') === motion ? ' main' : ''}" data-motion="${k}" aria-pressed="${(k === 'on') === motion}">${name}</button>`).join('')}</div>
   <div class="buttons"><button class="btn main" data-act="close">Spil videre</button><button class="btn" data-act="quit">Afslut spillet</button></div>`);
 
 const showRules = () => open(`<h2>Sådan spiller du</h2>
@@ -368,6 +371,13 @@ document.addEventListener('click', e => {
     try { localStorage.setItem('canasta-tempo', tempo); } catch { /* not remembered */ }
     showMenu();
     dialog.querySelector(`[data-tempo=${tempo}]`).focus();
+    return;
+  }
+  if (b.dataset.motion) {
+    motion = b.dataset.motion === 'on';
+    try { localStorage.setItem('canasta-motion', b.dataset.motion); } catch { /* not remembered */ }
+    showMenu();
+    dialog.querySelector(`[data-motion=${b.dataset.motion}]`).focus();
     return;
   }
   if (busy && !['rules', 'menu', 'close', 'quit'].includes(b.dataset.act)) return;

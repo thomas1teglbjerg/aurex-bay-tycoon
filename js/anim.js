@@ -4,7 +4,6 @@ import { rankOf, isRed3, teamOf } from '../supabase/functions/_shared/engine.js'
 
 const app = document.getElementById('app'), fx = document.getElementById('fx');
 const wait = ms => new Promise(done => setTimeout(done, ms));
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Where every card is: 'stock', 'pile', 'hand-<seat>' or 'meld-<team>-<rank>' (red threes: rank R)
 function places(s) {
@@ -46,8 +45,8 @@ export function snapshot(cardWidth) {
 
 /* Shows the way from `prev` to `next`. The new state is already on screen: whatever is still on its
    way is hidden or shown as before, and the caller renders again when the promise resolves. */
-export async function animate(prev, next, before, after, { me, face, cardWidth, tempo }) {
-  if (calm.matches) return wait(500 * tempo);
+export async function animate(prev, next, before, after, { me, face, cardWidth, tempo, motion }) {
+  if (!motion) return wait(500 * tempo);
   const from = places(prev), to = places(next), list = [];
   for (const [card, a] of from) if (a !== to.get(card)) list.push({ card, a, b: to.get(card) });
   if (!list.length) return;
