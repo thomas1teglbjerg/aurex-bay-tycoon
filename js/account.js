@@ -39,7 +39,7 @@ async function call(path, { method = 'GET', body, token, headers = {} } = {}) {
   try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
   if (r.ok) return data;
   if (r.status >= 500) throw new Offline('Serveren svarer ikke lige nu. Prøv igen om lidt.');
-  throw Object.assign(new Error(translate(data?.msg || data?.message || data?.error_description || '')), { status: r.status });
+  throw Object.assign(new Error(translate(data?.msg || data?.message || data?.error_description || '')), { status: r.status, code: data?.code });
 }
 
 function keep(s) {
@@ -61,6 +61,16 @@ async function token() {
   return session.access_token;
 }
 const rest = async (path, options = {}) => call(`/rest/v1/${path}`, { ...options, token: await token() });
+
+// Adds a row. A column that the live database does not have yet (its migration is run by hand) is left out.
+async function insert(path, row, prefer, newest) {
+  const send = body => rest(path, { method: 'POST', body, headers: { Prefer: prefer } });
+  try { await send(row); return true; } catch (e) {
+    if (e.code !== 'PGRST204') throw e;
+    await send({ ...row, [newest]: undefined });
+    return false;
+  }
+}
 
 /* ---------- login ---------- */
 
@@ -99,7 +109,10 @@ const waiting = () => read(own('unsent')) || [];
 export const unsent = () => waiting().length > 0;
 
 export async function createPlayer(p) {
-  await rest('canasta_players', { method: 'POST', body: p, headers: { Prefer: 'return=minimal' } });
+  if (!await insert('canasta_players', p, 'return=minimal', 'visible')) {
+    if (!p.visible) write(own('hide'), true); // said no before the database could hold it: load() passes it on
+    p = { ...p, visible: undefined };
+  }
   write(own('player'), p);
   return p;
 }
@@ -107,7 +120,7 @@ export async function createPlayer(p) {
 // Results that could not be sent are sent first, so the level from the server is the newest.
 async function send() {
   while (waiting().length) {
-    await rest('canasta_games?on_conflict=id', { method: 'POST', body: waiting()[0], headers: { Prefer: 'return=minimal,resolution=ignore-duplicates' } });
+    await insert('canasta_games?on_conflict=id', waiting()[0], 'return=minimal,resolution=ignore-duplicates', 'opponents');
     write(own('unsent'), waiting().slice(1));
   }
 }
@@ -117,8 +130,13 @@ const flush = () => (sending ||= send().finally(() => { sending = null; }));
 // null: logged in, but no player yet.
 export async function load() {
   await flush();
-  const [player] = await rest('canasta_players?select=first_name,last_name,experience,start_level,level,current');
+  const [player] = await rest('canasta_players?select=*');
   if (!player) return null;
+  if (player.visible !== undefined && read(own('hide'))) {
+    await setVisible(false);
+    player.visible = false;
+    write(own('hide'), null);
+  }
   const games = [];
   for (;;) { // the server gives at most 1000 rows at a time
     const page = await rest(`canasta_games?select=*&order=finished_at.asc,id&limit=1000&offset=${games.length}`);
@@ -128,6 +146,16 @@ export async function load() {
   write(own('player'), { ...player, current: undefined });
   write(own('games'), games);
   return player;
+}
+
+// Real players near a level, to sit at the table as computer players: [{ key, name, level }]. Never holds a game up.
+export async function opponents(difficulty) {
+  const slow = new Promise(done => setTimeout(() => done([]), 2000));
+  return Promise.race([rest('rpc/canasta_opponents', { method: 'POST', body: { difficulty } }), slow]).catch(() => []);
+}
+export async function setVisible(visible) {
+  await rest(`canasta_players?id=eq.${userId()}`, { method: 'PATCH', body: { visible }, headers: { Prefer: 'return=minimal' } });
+  write(own('player'), { ...cachedPlayer(), visible });
 }
 
 export function saveResult(g) {

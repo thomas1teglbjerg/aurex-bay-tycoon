@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../supabase/functions/_shared/engine.js';
+import { imagine } from '../supabase/functions/_shared/search.js';
 import { chooseMove, strength, chance, nextLevel, bandOf } from '../supabase/functions/_shared/level.js';
 
 // Whole games between two levels. Returns how often the first one wins.
@@ -55,3 +56,19 @@ test('the player\'s level moves with the odds and finds the right place', () => 
 });
 
 test('bands cover the scale', () => assert.deepEqual([1, 15.6, 50, 100].map(bandOf), ['Begynder', 'Let øvet', 'Øvet', 'Mester']));
+
+test('imagined deals always hold every card once and fit what is known', () => {
+  for (const n of [2, 4]) for (let g = 0; g < 15; g++) {
+    let s = E.newGame(n);
+    while (s.winner === null) {
+      if (s.phase === 'over') { s = E.apply(s, 0, { type: 'next' }); continue; }
+      const v = E.viewFor(s, s.turn), w = imagine(v, Math.random);
+      const all = [...w.stock, ...w.pile, ...w.hands.flat(), ...w.reds.flat(), ...w.melds.flatMap(m => Object.values(m).flat())];
+      assert.equal(new Set(all).size, 108);
+      assert.equal(all.length, 108);
+      assert.equal(w.stock.length, v.stockCount);
+      assert.deepEqual(w.hands.map(h => h.length), v.counts);
+      s = E.apply(s, s.turn, chooseMove(v, 20));
+    }
+  }
+});

@@ -27,6 +27,7 @@ export function loginHTML(f) {
     player: `<h2>Hvor god er du til canasta?</h2><p>Så finder vi modstandere, der passer til dig. Dit niveau følger med, når du spiller.</p>
       ${f.names ? `<div class="two">${names}</div>` : ''}
       <div class="levels">${EXPERIENCE.map(([id, , name, text]) => `<label class="pick"><input type="radio" name="experience" value="${id}" ${v.experience === id ? 'checked' : ''} required><span><b>${name}</b><small>${text}</small></span></label>`).join('')}</div>
+      <label class="pick"><input type="checkbox" name="visible" ${v.experience && !v.visible ? '' : 'checked'}><span><b>Andre spillere må møde mig</b><small>De møder en computer med dit fornavn og niveau. Intet andet vises.</small></span></label>
       ${note(f)}${button(f, 'Kom i gang')}<button type="button" class="link" data-act="logout">Log ud</button>`
   };
   return `<main class="start">${LOGO}<form class="login" data-form="${f.view}">${views[f.view]}</form></main>`;
@@ -37,13 +38,14 @@ export const oddsText = (level, difficulty, players) => {
   return n >= 10 ? 'Du vinder næsten hver gang' : n <= 0 ? 'Du vinder næsten aldrig' : `Du vinder cirka ${n} ud af 10 spil`;
 };
 
-export function homeHTML({ player, difficulty, auto, players, saved, offline }) {
+export function homeHTML({ player, difficulty, auto, players, saved, offline, news }) {
   const level = Math.round(player.level);
   return `<main class="start home">
     <div class="col">${LOGO}<p class="hello">Hej ${esc(player.first_name)}</p>
     <section class="mylevel"><b>${level}</b><div><h2>Dit niveau</h2><p>${bandOf(level)}, på en skala fra 1 til 100</p></div>
       <button class="btn line" data-act="stats">Statistik</button></section>
-    ${saved ? '<button class="btn main big" data-act="resume">Fortsæt spillet</button>' : ''}</div>
+    ${saved ? '<button class="btn main big" data-act="resume">Fortsæt spillet</button>' : ''}
+    ${news ? '<div class="news"><p><strong>Nyt:</strong> Nu kan I møde hinanden. Andre spillere kan møde en computer med dit fornavn og niveau. Du kan slå det fra under Profil.</p><button class="btn" data-act="news">OK</button></div>' : ''}</div>
     <div class="col">
     <section class="setup">
       <h2 id="how">Hvor svære skal modstanderne være?</h2>
@@ -54,10 +56,32 @@ export function homeHTML({ player, difficulty, auto, players, saved, offline }) 
       <p class="odds">${oddsText(player.level, difficulty, players)}</p>
       <button class="btn line" data-act="auto" ${auto ? 'disabled' : ''}>${auto ? 'Passer til dit niveau' : 'Vælg det, der passer til mig'}</button>
     </section>
-    <div class="seg" role="group" aria-label="Antal spillere">${[4, 2].map(n => `<button class="btn${players === n ? ' main' : ''}" data-players="${n}" aria-pressed="${players === n}">${n} spillere<small>${n === 4 ? 'Du og Alma mod Hugo og Rosa' : 'Du mod Rosa'}</small></button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Antal spillere">${[4, 2].map(n => `<button class="btn${players === n ? ' main' : ''}" data-players="${n}" aria-pressed="${players === n}">${n} spillere<small>${n === 4 ? 'Dig og en makker mod to' : 'Dig mod én'}</small></button>`).join('')}</div>
     <button class="btn ${saved ? 'line' : 'main'} big" data-act="new">${saved ? 'Start et nyt spil' : 'Spil'}</button>
     ${offline ? '<p class="info">Du er ikke på nettet. Dine spil gemmes her og sendes, når du er på igen.</p>' : ''}</div>
-    <footer><button class="link" data-act="rules">Sådan spiller du</button><button class="link" data-act="logout">Log ud</button></footer></main>`;
+    <footer><button class="link" data-act="rules">Sådan spiller du</button>${player.visible === undefined ? '' : '<button class="link" data-act="profile">Profil</button>'}<button class="link" data-act="logout">Log ud</button></footer></main>`;
+}
+
+export const profileHTML = (player, error) => {
+  const on = player.visible !== false;
+  return `<h2>${esc(player.first_name)} ${esc(player.last_name)}</h2>
+    <h3>Andre spillere må møde mig</h3>
+    <p>De møder en computer, der spiller på dit niveau. De ser kun dit fornavn og dit niveau, og deres spil ændrer ikke dit niveau.</p>
+    ${error ? `<p role="alert"><strong>${esc(error)}</strong></p>` : ''}
+    <div class="buttons">${[[true, 'Ja'], [false, 'Nej']].map(([k, name]) => `<button class="btn${k === on ? ' main' : ''}" data-act="visible" aria-pressed="${k === on}" ${k === on ? 'disabled' : ''}>${name}</button>`).join('')}</div>
+    <div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`;
+};
+
+// Real players met as opponents, the ones met most often first.
+function metHTML(games) {
+  const met = new Map();
+  for (const g of games) for (const o of g.opponents || []) {
+    const m = met.get(o.key) || { games: 0, won: 0 };
+    met.set(o.key, { name: o.name, level: o.level, games: m.games + 1, won: m.won + (g.won ? 1 : 0) });
+  }
+  if (!met.size) return '';
+  return `<h3>Spillere, du har mødt</h3><table><thead><tr><th scope="col">Navn og niveau</th><th scope="col">Spil</th><th scope="col">Du vandt</th></tr></thead><tbody>
+    ${[...met.values()].sort((a, b) => b.games - a.games).slice(0, 20).map(m => `<tr><td>${esc(m.name)} · ${esc(m.level)}</td><td>${m.games}</td><td>${m.won}</td></tr>`).join('')}</tbody></table>`;
 }
 
 const percent = (won, all) => (all ? `${Math.round(won / all * 100)} %` : '–');
@@ -94,6 +118,7 @@ export function statsHTML(player, games) {
       <tr><td>Runder, du har lukket</td><td>${num(total('closed'))} af ${num(total('rounds'))}</td></tr></tbody></table>
     <h3>Efter sværhedsgrad</h3><table>${heading('Modstandere')}<tbody>${BANDS.map(([from, name], i) => row(`${name} (${from}–${(BANDS[i + 1]?.[0] || 101) - 1})`, inBand(i))).join('')}</tbody></table>
     <h3>Efter antal spillere</h3><table>${heading('Bord')}<tbody>${row('4 spillere', games.filter(g => g.players === 4))}${row('2 spillere', games.filter(g => g.players === 2))}</tbody></table>
+    ${metHTML(games)}
     <h3>Seneste spil</h3><table><thead><tr><th scope="col">Dato</th><th scope="col">Mod</th><th scope="col">Point</th><th scope="col">Niveau</th></tr></thead><tbody>
       ${games.slice(-10).reverse().map(g => `<tr><td>${new Date(g.finished_at).toLocaleDateString('da', { day: 'numeric', month: 'short' })}<br><strong>${g.won ? 'Vundet' : 'Tabt'}</strong></td><td>${g.difficulty}</td><td>${num(g.score_us)}<br>${num(g.score_them)}</td><td>${change(g)}</td></tr>`).join('')}</tbody></table>${close}`;
 }

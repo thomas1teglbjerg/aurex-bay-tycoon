@@ -122,7 +122,7 @@ function lay(s, seat, groups, top = null) {
     s.melds[team][g.rank] = [...before, ...cards];
   }
   const need = minimumFor(s.scores[team]);
-  if (!opened && points < need && !(top === null && closesAtOnce(s, groups, hand.length))) fail(`Første udlægning kræver ${need} point, du har ${points}`);
+  if (!opened && points < need && !(top === null && closesAtOnce(s, groups, hand.length))) fail(`Første udlægning kræver ${need} point, du har ${points}${top === null ? '' : '. Vælg alle de kort, du vil lægge ud, også jokere og toere, og tryk på bunken'}`);
   s.hands[seat] = hand.filter(c => !used.includes(c));
   if (top !== null) {
     const rest = s.pile.slice(0, -1);
@@ -250,7 +250,7 @@ export function viewFor(s, seat) {
   v.seat = seat;
   v.counts = s.hands.map(h => h.length);
   v.hand = v.hands[seat];
-  v.known = s.hands.map((h, i) => (s.known?.[i] || []).filter(c => h.includes(c))); // public: they have not played them since
+  v.known = s.hands.map((h, i) => [...new Set(s.known?.[i])].filter(c => h.includes(c))); // public: they have not played them since. A card can be picked up twice.
   v.stockCount = s.stock.length;
   if (v.last?.type === 'draw' && v.last.seat !== seat) delete v.last.cards;
   delete v.hands;

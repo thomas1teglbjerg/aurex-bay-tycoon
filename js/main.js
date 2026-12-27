@@ -1,11 +1,11 @@
 import {
-  RULES, newGame, apply, viewFor, rankOf, suitOf, isRed, isWild, sum, teamOf, minimumFor,
+  RULES, newGame, apply, viewFor, rankOf, suitOf, isRed, isWild, sum, pointsOf, teamOf, minimumFor,
   isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked, closedByDiscard, canOpen, mustTake
 } from '../supabase/functions/_shared/engine.js';
 import { safeMove } from '../supabase/functions/_shared/bot.js';
 import { chooseMove, nextLevel, bandOf, EXPERIENCE } from '../supabase/functions/_shared/level.js';
 import * as account from './account.js';
-import { esc, LOGO, loginHTML, homeHTML, statsHTML, oddsText } from './screens.js';
+import { esc, LOGO, loginHTML, profileHTML, homeHTML, statsHTML, oddsText } from './screens.js';
 import { snapshot, animate, clear, CLOSE_TURN } from './anim.js';
 
 const ME = 0, PAUSE = 800; // ms before a computer player's next move
@@ -39,8 +39,10 @@ function savedGame() {
 }
 
 const fullName = () => `${esc(player.first_name)} ${esc(player.last_name)}`;
-const names = () => (game.players === 2 ? [fullName(), 'Rosa'] : [fullName(), 'Hugo', 'Alma', 'Rosa']);
-const teamNames = () => (game.players === 2 ? [esc(player.first_name), 'Rosa'] : [`${esc(player.first_name)} og Alma`, 'Hugo og Rosa']);
+// Who sits where: { name } for our own computer players, { key, name, level } for a real player's level and name.
+const seats = () => game.seats || (game.players === 2 ? [null, { name: 'Rosa' }] : [null, { name: 'Hugo' }, { name: 'Alma' }, { name: 'Rosa' }]);
+const names = () => seats().map((p, i) => (i === ME ? fullName() : esc(p.name)));
+const teamNames = () => [0, 1].map(t => seats().map((p, i) => (i === ME ? esc(player.first_name) : esc(p.name))).filter((_, i) => teamOf(i) === t).join(' og '));
 const myTurn = () => !busy && !game.waiting && game.turn === ME && game.phase !== 'over';
 const num = n => n.toLocaleString('da');
 const nameOf = r => FULL[r] || `${r}'er`;
@@ -141,6 +143,7 @@ function count(s) {
   account.saveResult({
     id: s.id, finished_at: new Date().toISOString(), players: s.players, difficulty: s.difficulty, won,
     score_us: s.scores[0], score_them: s.scores[1], rounds: s.round, canastas: s.canastas, closed: s.closed,
+    opponents: (s.seats || []).filter((p, i) => p?.key && teamOf(i) !== teamOf(ME)),
     level_before: before, level_after: after
   });
 }
@@ -152,6 +155,17 @@ const handLeft = () => {
 };
 const say = msg => { ui.error = msg; render(); };
 
+// Sorts chosen cards into one group per rank. Each group first gets the wild cards it cannot do without; the rest are `spare`.
+function sortOut(cards) {
+  const wild = cards.filter(isWild).sort((a, b) => pointsOf(a) - pointsOf(b)), natural = cards.filter(c => !isWild(c));
+  const groups = [...new Set(natural.map(rankOf))].map(rank => {
+    const own = natural.filter(c => rankOf(c) === rank);
+    const missing = own.length < 2 || game.melds[teamOf(ME)][rank] ? 0 : Math.max(0, 3 - own.length);
+    return { rank, cards: [...own, ...wild.splice(0, missing)] };
+  });
+  return { groups, spare: wild };
+}
+
 // Turns the selected cards into melds. `target` is the rank of a meld that was tapped.
 function meld(target = null) {
   const cards = [...ui.sel], wild = cards.filter(isWild), natural = cards.filter(c => !isWild(c));
@@ -159,9 +173,10 @@ function meld(target = null) {
   if (!cards.length) return say('Vælg kort på din hånd først');
   if (target && ranks.some(r => r !== target)) return say(`Her kan kun lægges ${pluralRank(target)}, jokere og toere`);
   if (!target && !ranks.length) return say('Tryk på den udlægning, som jokeren eller toeren skal lægges til');
-  if (!target && wild.length && ranks.length > 1) return say('Med jokere og toere skal du lægge én værdi ud ad gangen');
+  const sorted = sortOut(cards);
+  if (!target && ranks.length > 1 && sorted.spare.length) return say('Der er flere jokere og toere, end der er brug for. Læg én værdi ud ad gangen');
   const groups = target ? [{ rank: target, cards }]
-    : ranks.map(r => ({ rank: r, cards: [...natural.filter(c => rankOf(c) === r), ...wild] }));
+    : ranks.length > 1 ? sorted.groups : [{ rank: ranks[0], cards: [...natural, ...wild] }];
   if (hasOpened(game, teamOf(ME))) return play({ type: 'meld', groups });
 
   // Before the first meld, collect groups until they are worth enough together.
@@ -190,11 +205,18 @@ function takePile() {
   const blocked = pileBlocked(game);
   if (blocked) return say(blocked);
   const rank = rankOf(game.pile.at(-1)), staged = ui.draft.find(g => g.rank === rank);
-  let cards = [...(staged?.cards || []), ...ui.sel];
-  if (!cards.length) cards = handLeft().filter(c => rankOf(c) === rank);
-  if (cards.some(c => !isWild(c) && rankOf(c) !== rank)) return say(`Vælg kun ${pluralRank(rank)}, jokere og toere til det øverste kort`);
+  // Everything chosen goes down together: cards of the top card's rank with it, other ranks as melds of their own.
+  const chosen = [...ui.sel], others = sortOut(chosen.filter(c => isWild(c) || rankOf(c) !== rank));
+  let cards = [...(staged?.cards || []), ...chosen.filter(c => rankOf(c) === rank), ...others.spare];
+  if (!cards.some(c => rankOf(c) === rank) && (!cards.length || others.groups.length)) cards.push(...handLeft().filter(c => rankOf(c) === rank));
   if (!cards.length && !game.melds[teamOf(ME)][rank]) return say(`Du har ingen ${nameOf(rank)} til det øverste kort`);
-  play({ type: 'take', cards, extra: ui.draft.filter(g => g !== staged) });
+  const extra = ui.draft.filter(g => g !== staged).map(g => ({ ...g }));
+  for (const g of others.groups) {
+    const same = extra.find(e => e.rank === g.rank);
+    if (same) same.cards = [...same.cards, ...g.cards];
+    else extra.push(g);
+  }
+  play({ type: 'take', cards, extra });
 }
 
 function discard() {
@@ -258,8 +280,9 @@ function statusText() {
 function seatHTML(seat) {
   const place = game.players === 2 ? 'top' : ['', 'left', 'top', 'right'][seat], n = game.hands[seat].length;
   const partner = game.players === 4 && seat === 2;
-  return `<div data-seat="${seat}" class="seat ${place}${!game.waiting && (busy ? game.last?.seat : game.turn) === seat && (busy || game.phase !== 'over') ? ' on' : ''}" role="img" aria-label="${names()[seat]}${partner ? ', din makker' : ''}, ${n} kort">
-    <div class="plate"><b>${names()[seat]}</b><span>${n} kort</span></div>
+  const { level } = seats()[seat];
+  return `<div data-seat="${seat}" class="seat ${place}${!game.waiting && (busy ? game.last?.seat : game.turn) === seat && (busy || game.phase !== 'over') ? ' on' : ''}" role="img" aria-label="${names()[seat]}${level ? `, niveau ${level}` : ''}${partner ? ', din makker' : ''}, ${n} kort">
+    <div class="plate"><b>${names()[seat]}</b>${level ? `<span>Niveau ${level}</span>` : ''}<span>${n} kort</span></div>
     <div class="backs" style="--n:${Math.max(n - 1, 1)}">${'<i></i>'.repeat(n)}</div></div>`;
 }
 
@@ -356,7 +379,7 @@ function render() {
 
 function renderStart() {
   const saved = form ? null : savedGame();
-  app.innerHTML = form ? loginHTML(form) : homeHTML({ player, difficulty: difficulty(), auto: choice.auto, players: choice.players, saved, offline });
+  app.innerHTML = form ? loginHTML(form) : homeHTML({ player, difficulty: difficulty(), auto: choice.auto, players: choice.players, saved, offline, news: player.visible !== undefined && !account.store.read('canasta-news-players') });
   if (form?.wait === undefined && matchMedia('(hover: hover)').matches) app.querySelector('input:not([value])')?.focus();
 }
 
@@ -406,6 +429,7 @@ const showRules = () => open(`<h2>Sådan spiller du</h2>
   <li>Kan du lægge hele hånden på én gang med det antal canastaer, der kræves, behøver du ikke nå det antal point, hvis du har trukket fra trækbunken.</li></ul>
   <h3>Tag kasseringsbunken</h3>
   <ul><li>Det øverste kort skal lægges ud med det samme: med to ægte kort af samme værdi, med ét ægte kort og en joker eller toer, eller på en udlægning, I allerede har.</li>
+  <li>Er det jeres første udlægning, så vælg alle de kort, du vil lægge ud, også jokere og toere, og tryk på bunken. Det øverste kort tæller med i pointene, men ikke resten af bunken.</li>
   <li>Bunken er frossen, når der ligger en joker, en toer eller en rød treer i den. Så kræver det to ægte kort. Det samme gælder, indtil I har lagt ud.</li>
   <li>En sort treer, en joker eller en toer øverst spærrer bunken for den næste spiller.</li>
   <li>Har du kun ét kort på hånden, må du ikke tage en bunke på ét kort.</li>
@@ -420,7 +444,8 @@ const showRules = () => open(`<h2>Sådan spiller du</h2>
   <table><tbody>${[['Joker', 50], ['Es og toer', 20], ['8 til konge', 10], ['4 til 7 og sort treer', 5], ['Ren canasta', 500], ['Canasta med joker eller toer', 300], ['Lukning', 100], ['Lukning på én tur (skjult)', 200]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
   <p>Kort, du har tilbage på hånden, trækkes fra.</p>
   <h3>Dit niveau</h3>
-  <p>Både du og modstanderne har et niveau fra 1 til 100. Dit stiger, når du vinder, og falder, når du taber. Slår du svære modstandere, stiger det mest. Med 4 spillere er Alma lige så god som modstanderne.</p>
+  <p>Både du og modstanderne har et niveau fra 1 til 100. Dit stiger, når du vinder, og falder, når du taber. Slår du svære modstandere, stiger det mest. Med 4 spillere er din makker lige så god som modstanderne.</p>
+  <p>Står der et niveau ved et navn ved bordet, er det en rigtig spillers fornavn og niveau. Computeren spiller for dem, og det ændrer ikke deres niveau.</p>
   <div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`);
 
 /* ---------- input ---------- */
@@ -433,10 +458,22 @@ function choose(c) {
 }
 // Works without crypto.randomUUID, which older iPads lack.
 const newId = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
-function start() {
-  run++;
+// Opponents first, then the partner. Our own players fill the empty seats; no name sits at the table twice.
+function seating(players, real) {
+  const taken = new Set([player.first_name.toLowerCase()]), table = [null];
+  const free = p => !taken.has(p.name.toLowerCase()) && taken.add(p.name.toLowerCase());
+  const guests = real.filter(free), own = ['Hugo', 'Rosa', 'Alma', 'Viggo', 'Karen', 'Ejnar'].map(name => ({ name }));
+  for (const seat of players === 2 ? [1] : [1, 3, 2]) table[seat] = guests.shift() || own.find(free);
+  return table;
+}
+async function start() {
+  const id = ++run, level = difficulty(), { players } = choice;
   busy = false;
-  game = { ...newGame(choice.players), id: newId(), difficulty: difficulty(), canastas: 0, closed: 0, waiting: true };
+  const b = app.querySelector('[data-act=new]');
+  if (b) { b.disabled = true; b.textContent = 'Finder spillere …'; }
+  const real = await account.opponents(level);
+  if (id !== run || !player) return;
+  game = { ...newGame(players), seats: seating(players, real), id: newId(), difficulty: level, canastas: 0, closed: 0, waiting: true };
   ui = fresh();
   step();
 }
@@ -481,8 +518,9 @@ async function submit(values) {
       return render();
     }
     if (view === 'player') {
-      const { first, last, experience } = form.values, level = EXPERIENCE.find(([id]) => id === experience)[1];
-      return enter(await account.createPlayer({ first_name: first.trim(), last_name: last.trim(), experience, start_level: level, level }));
+      account.store.write('canasta-news-players', true); // told on this screen
+      const { first, last, experience } = form.values, visible = values.visible === 'on', level = EXPERIENCE.find(([id]) => id === experience)[1];
+      return enter(await account.createPlayer({ first_name: first.trim(), last_name: last.trim(), experience, start_level: level, level, visible }));
     }
     if (view === 'reset') await account.newPassword(values.password);
     else await account[view === 'up' ? 'signUp' : 'signIn']({ ...values, email: values.email.trim(), first: values.first?.trim(), last: values.last?.trim() });
@@ -510,6 +548,16 @@ const ACTIONS = {
   new: () => (savedGame() ? open(`<h2>Start et nyt spil?</h2><p>Det spil, du er i gang med, bliver slettet. Det tæller ikke med i dit niveau.</p>
     <div class="buttons"><button class="btn main" data-act="start">Start nyt spil</button><button class="btn" data-act="close">Fortryd</button></div>`) : start()),
   start: () => { dialog.close(); start(); },
+  profile: () => open(profileHTML(player)),
+  news: () => { account.store.write('canasta-news-players', true); render(); },
+  visible: async () => {
+    const visible = player.visible === false;
+    try {
+      await account.setVisible(visible);
+      player = { ...player, visible };
+      open(profileHTML(player));
+    } catch (e) { open(profileHTML(player, e.message)); }
+  },
   auto: () => choose({ auto: true }), stats: () => open(statsHTML(player, account.cachedGames())), logout,
   // Back to the front page. A game in progress stays saved.
   quit: () => { run++; busy = false; clear(); clearTimeout(timer); dialog.close(); if (game.winner !== null) save(); else { save(); player.current = game; } game = null; ui = fresh(); render(); }

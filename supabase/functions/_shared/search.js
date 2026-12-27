@@ -14,7 +14,7 @@ const copy = s => ({
 const view = s => ({ ...s, seat: s.turn, hand: s.hands[s.turn], counts: s.hands.map(h => h.length), stockCount: s.stock.length });
 
 // One way the hidden cards could lie.
-function imagine(v, rng) {
+export function imagine(v, rng) {
   const known = v.known || v.counts.map(() => []), gone = new Set([...v.hand, ...v.pile, ...v.reds.flat()]);
   for (const m of v.melds) for (const r in m) for (const c of m[r]) gone.add(c);
   known.forEach((cs, i) => i !== v.seat && cs.forEach(c => gone.add(c)));

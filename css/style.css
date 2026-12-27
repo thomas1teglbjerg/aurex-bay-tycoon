@@ -19,6 +19,7 @@ h1, h2, p { margin: 0; }
 .btn { min-height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 700; background: #02200a; color: #fff; }
 .btn.main { background: var(--sun); color: var(--ink); }
 .btn:disabled { color: #ffffff80; cursor: default; }
+.btn.main:disabled[aria-pressed=true] { color: var(--ink); }
 
 /* Login and front page */
 #app:not(.table) { height: auto; min-height: 100dvh; }
@@ -64,6 +65,8 @@ h1, h2, p { margin: 0; }
 .seg .btn { padding: 10px; border: 1px solid var(--line); line-height: 1.25; } .seg small { display: block; font-weight: 500; font-size: 14px; }
 .home footer { display: flex; justify-content: space-between; }
 
+.news { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; background: var(--deep); border: 1px solid var(--line); } .news p { font-size: 15px; line-height: 1.35; }
+
 /* Table: one player on each side */
 #app.table { grid-template: "scores top tools" auto "left felt right" minmax(0, 1fr) "mine mine mine" auto / var(--seat) minmax(0, 1fr) var(--seat); }
 .scores { grid-area: scores; justify-self: start; width: max-content; display: flex; gap: 20px; padding: 6px 0 0 56px; }
@@ -80,6 +83,8 @@ h1, h2, p { margin: 0; }
 .seat.right { grid-area: right; flex-direction: column; }
 .plate { padding: 5px 14px; border-radius: 10px; background: var(--deep); border: 1px solid var(--line); text-align: center; line-height: 1.2; }
 .plate b, .plate span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat .plate b { max-width: 130px; } .seat:not(.top) .plate { padding: 5px 8px; } .seat:not(.top) .plate b { max-width: 84px; }
+.score span { display: block; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plate span { font-size: 13px; color: var(--soft); }
 .seat.on .plate, .plate.me.on { background: var(--sun); color: var(--ink); border-color: var(--sun); }
 .seat.on .plate span, .plate.me.on span { color: var(--ink); }
@@ -182,14 +187,14 @@ dialog .buttons .btn { flex: 1; }
 @media (max-width: 699px) {
   :root { --cw: 50px; --ch: 72px; --r: 6px; --mw: 42px; --corner: 46px; --pad: 18px; --seat: 34px; --spread: 150px; }
   #app.table { grid-template: "scores scores tools" auto "top top top" auto "left felt right" minmax(0, 1fr) "mine mine mine" auto / var(--seat) minmax(0, 1fr) var(--seat); }
-  .scores { padding: 4px 0 0 26px; gap: 14px; } .score b { font-size: 20px; } .score span { font-size: 12px; }
+  .scores { padding: 4px 0 0 26px; gap: 14px; } .score b { font-size: 20px; } .score span { font-size: 12px; max-width: 104px; }
   .tools { padding: 0 18px 0 0; } .tools .icon { width: 44px; height: 44px; }
   .seat { gap: 8px; } .backs { --long: 34px; --short: 24px; }
   .backs i + i { margin-left: calc(max(-1 * var(--short) + 2px, min(-14px, (var(--spread, 240px) - var(--short)) / var(--n) - var(--short)))); }
   .seat:not(.top) .backs i + i { margin-top: calc(max(-1 * var(--short) + 2px, min(-14px, (var(--spread, 240px) - var(--short)) / var(--n) - var(--short)))); }
   .seat.top .plate { display: flex; gap: 8px; align-items: baseline; padding: 3px 10px; }
   .seat:not(.top) .plate { writing-mode: vertical-rl; padding: 8px 4px; }
-  .seat:not(.top) .plate :is(b, span) { display: inline; } .seat:not(.top) .plate span { margin-top: 6px; }
+  .seat:not(.top) .plate :is(b, span) { display: inline-block; max-width: none; max-height: 90px; margin: 0; } .seat:not(.top) .plate span { margin-top: 6px; }
   .felt { padding: 0 6px; gap: 8px; }
   .middle { grid-template-columns: 1fr 1fr; gap: 4px; }
   .middle::before, .middle::after { display: none; }
