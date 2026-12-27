@@ -9,7 +9,7 @@ A web app for classic Canasta against the computer: 4 players in partnerships or
 - UI: `js/main.js` renders the whole table from the state. The player is seat 0; teams are `seat % 2`. `ui.draft` collects groups until the side's first meld is worth enough. The game is saved in localStorage as `canasta-game`.
 - iPad in landscape is the primary screen, then iPad portrait, then phone. One player sits on each side of the table: you at the bottom, then clockwise left, top (partner), right. With 2 players the opponent sits at the top.
 - The table is `img/table.jpg`, the owner's artwork with the pile slots and lines removed. It is a `border-image` on `#app` (corners keep their shape at any screen size); slots, labels and lines are drawn in CSS in the same gold.
-- Melds are real cards fanned sideways, so their number can be seen; `fitMelds` shrinks the spread, then the cards, to fit. No commentary in the middle of the table (owner's wish): status text is for screen readers only, and refused moves show a short message above the hand.
+- Melds are vertical stacks: the front card is face up and each card under it shows only a blank edge (owner's wish); `fitMelds` shrinks the edges, then the cards, to fit. No commentary in the middle of the table (owner's wish): status text is for screen readers only, and refused moves show a short message above the hand.
 - Cards are numbers 0–107 (two decks, then four jokers).
 - `js/config.js` holds the Supabase URL and public anon key. Nothing uses it yet.
 - `supabase/migrations` is the history of the live database (Aurex tables). Never edit or delete those files; add new ones.

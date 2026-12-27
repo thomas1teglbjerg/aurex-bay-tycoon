@@ -2,7 +2,7 @@
 :root {
   --deep: #02200acc; --line: #c7a65680; --soft: #d5dcc8; --gold: #d0ae5c;
   --sun: #f2cf73; --card: #fffefa; --ink: #1b1e1c; --red: #b91f2b; --muted: #5c635e; --back: #7d1a24;
-  --cw: 92px; --ch: 132px; --r: 8px; --mw: 60px; --corner: 100px; --pad: 38px; --seat: 104px;
+  --cw: 92px; --ch: 132px; --r: 8px; --mw: 70px; --corner: 100px; --pad: 38px; --seat: 104px;
   font: 16px/1.4 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -62,11 +62,11 @@ h1, h2, p { margin: 0; }
 .side { min-height: 0; display: flex; flex-direction: column; }
 .side.theirs { justify-content: flex-end; }
 .side h2 { font-size: 14px; font-weight: 600; color: var(--soft); margin-bottom: 5px; text-align: center; }
-.melds { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
+.melds { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 8px 10px; }
 .need { font-weight: 500; margin-left: 10px; color: var(--gold); }
-.meld { display: flex; border-radius: var(--r); --r: 5px; }
-.meld .card { width: var(--mw); height: calc(var(--mw) * 1.4); box-shadow: -1px 0 3px #0005; }
-.meld .card + .card { margin-left: calc(var(--off, 16px) - var(--mw)); }
+.meld { display: flex; flex-direction: column-reverse; border-radius: var(--r); --r: 5px; }
+.meld .card { width: var(--mw); height: calc(var(--mw) * 1.4); border-color: #17212d73; box-shadow: 0 1px 2px #0006; }
+.meld .card + .card { margin-bottom: calc(var(--off, 6px) - var(--mw) * 1.4); }
 .meld .card .c { font-size: calc(var(--mw) * .32); top: 3px; left: 3px; }
 .meld .card .s { font-size: calc(var(--mw) * .26); top: calc(var(--mw) * .38 + 2px); left: 3px; }
 .meld .card .m { font-size: calc(var(--mw) * .5); right: 4px; bottom: 2px; }
@@ -120,7 +120,7 @@ dialog .buttons .btn { flex: 1; }
 
 /* iPad in Safari with the toolbar, and iPad mini */
 @media (min-width: 700px) and (max-height: 790px) {
-  :root { --cw: 78px; --ch: 112px; --mw: 54px; }
+  :root { --cw: 78px; --ch: 112px; --mw: 64px; }
   .card .c { font-size: 24px; } .card .s { top: 30px; } .card .m { font-size: 38px; }
 }
 /* iPad held upright */
@@ -131,7 +131,7 @@ dialog .buttons .btn { flex: 1; }
 
 /* Phone */
 @media (max-width: 699px) {
-  :root { --cw: 50px; --ch: 72px; --r: 6px; --mw: 38px; --corner: 46px; --pad: 18px; --seat: 34px; --spread: 150px; }
+  :root { --cw: 50px; --ch: 72px; --r: 6px; --mw: 42px; --corner: 46px; --pad: 18px; --seat: 34px; --spread: 150px; }
   #app.table { grid-template: "scores scores tools" auto "top top top" auto "left felt right" minmax(0, 1fr) "mine mine mine" auto / var(--seat) minmax(0, 1fr) var(--seat); }
   .scores { padding: 4px 0 0 26px; gap: 14px; } .score b { font-size: 20px; } .score span { font-size: 12px; }
   .tools { padding: 0 18px 0 0; } .tools .icon { width: 44px; height: 44px; }

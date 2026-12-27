@@ -126,12 +126,14 @@ const face = c => (c >= 104
   : `<span class="c">${rankOf(c)}</span><span class="s">${SUITS[suitOf(c)]}&#xFE0E;</span><span class="m">${SUITS[suitOf(c)]}&#xFE0E;</span>`);
 const cls = c => `card${isRed(c) ? ' red' : ''}${isWild(c) ? ' wild' : ''}`;
 
+// One card face up; the ones under it only show their edge. Wild cards lie at the bottom.
+const stackHTML = (cards, full = false) => cards.map((c, i) => (i < cards.length - 1
+  ? `<span class="card${isWild(c) ? ' wild' : ''}"></span>` : `<span class="${cls(c)}${full ? ' front' : ''}">${face(c)}</span>`)).join('');
+
 function meldHTML(rank, cards, { mine, draft } = {}) {
   const wild = cards.filter(isWild).length, full = isCanasta(cards);
   const what = `${pluralRank(rank)}, ${cards.length} kort, heraf ${wild} jokere eller toere${full ? (wild ? ', blandet canasta' : ', ren canasta') : ''}`;
-  // Wild cards at the back, so a natural card shows the rank in front. A canasta gets a red or black front card.
-  const fan = [...cards.filter(isWild), ...cards.filter(c => !isWild(c))];
-  const inner = fan.map((c, i) => `<span class="${cls(c)}${full && i === fan.length - 1 ? ' front' : ''}">${face(c)}</span>`).join('');
+  const inner = stackHTML([...cards.filter(isWild), ...cards.filter(c => !isWild(c))], full);
   const css = `meld${full ? ' canasta' : ''}${full && wild ? ' mixed' : ''}${draft ? ' draft' : ''}`;
   return mine ? `<button class="${css}${ui.sel.size ? ' target' : ''}" data-n="${cards.length}" data-meld="${rank}" aria-label="Læg til ${what}">${inner}</button>`
     : `<div class="${css}" data-n="${cards.length}" role="img" aria-label="${what}">${inner}</div>`;
@@ -143,7 +145,7 @@ function sideHTML(team) {
   const draft = mine ? ui.draft : [];
   const body = list.map(([r, m]) => meldHTML(r, m, { mine: mine && myTurn() })).join('')
     + draft.map(g => meldHTML(g.rank, g.cards, { mine: true, draft: true })).join('')
-    + (reds ? `<div class="meld" data-n="${reds}" role="img" aria-label="${reds} røde treere">${game.reds[team].map(c => `<span class="${cls(c)}">${face(c)}</span>`).join('')}</div>` : '');
+    + (reds ? `<div class="meld" data-n="${reds}" role="img" aria-label="${reds} røde treere">${stackHTML(game.reds[team])}</div>` : '');
   const min = minimumFor(game.scores[team]);
   const need = list.length ? '' : `<span class="need">Første udlægning: ${draft.length ? `${sum(draft.flatMap(g => g.cards))} af ${min}` : min} point</span>`;
   return `<section class="side ${mine ? 'ours' : 'theirs'}"><h2>${teamNames()[team]}${need}</h2><div class="melds">${body}</div></section>`;
@@ -175,26 +177,25 @@ function seatHTML(seat) {
     <div class="backs" style="--n:${Math.max(n - 1, 1)}">${'<i></i>'.repeat(n)}</div></div>`;
 }
 
-// Spreads the melds as far as the room allows: first less spread, then smaller cards.
+// Makes the stacks as large as the room allows: smaller edges first, then smaller cards.
 function fitMelds(box) {
   const counts = [...box.children].map(e => +e.dataset.n);
   if (!counts.length) return;
-  const css = getComputedStyle(document.documentElement), base = parseFloat(css.getPropertyValue('--mw'));
-  const width = box.clientWidth, height = box.parentElement.clientHeight - box.parentElement.firstElementChild.offsetHeight - 8;
-  const set = (w, off) => { box.style.setProperty('--mw', `${w}px`); box.style.setProperty('--off', `${off}px`); };
-  for (let w = base; w >= 24; w -= 2) {
-    const rows = Math.max(1, Math.floor((height + 8) / (w * 1.4 + 8)));
-    for (let off = Math.round(w * 0.4); off >= 5; off--) {
-      let row = 1, x = 0;
-      for (const n of counts) {
-        const own = w + (n - 1) * off;
-        if (x && x + 10 + own > width) { row++; x = 0; }
-        x += (x ? 10 : 0) + own;
-      }
-      if (row <= rows) return set(w, off);
-    }
+  const side = box.parentElement, height = side.clientHeight - side.firstElementChild.offsetHeight - 8;
+  const base = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mw'));
+  let w = base, off = 7;
+  const fits = () => {
+    const perRow = Math.max(1, Math.floor((box.clientWidth + 10) / (w + 10)));
+    let total = -8;
+    for (let i = 0; i < counts.length; i += perRow) total += w * 1.4 + (Math.max(...counts.slice(i, i + perRow)) - 1) * off + 8;
+    return total <= height;
+  };
+  while (!fits() && w > 24) {
+    if (off > 4) off--;
+    else { w -= 2; off = 5; }
   }
-  set(24, 5);
+  box.style.setProperty('--mw', `${w}px`);
+  box.style.setProperty('--off', `${off}px`);
 }
 
 function handHTML() {
