@@ -28,4 +28,4 @@ A web app for classic Canasta against the computer: 4 players in partnerships or
 - After changing the rules or the bot run `npm test`.
 - Everything the player sees is in Danish (also the error messages in engine.js), short and concrete. Touch targets at least 44 px (overlapped cards in the hand may show less).
 
-Simplified: you don't ask your partner before going out, and taking the pile is never forced when the stock is empty.
+Rules checked against bicyclecards.com and pagat.com (Classic Canasta). Where they differ the game follows Pagat: a black three stops the next player but does not freeze the pile, and a side below zero opens with 15. The two-player rules are Pagat's. The only thing left out is the optional question to your partner before going out.

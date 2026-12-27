@@ -133,3 +133,24 @@ test('bots play whole games to the end without illegal moves', () => {
     assert.ok(outs > rounds / 2);
   }
 });
+
+test('closing at once from the stock needs no minimum', () => {
+  const groups = [{ rank: '4', cards: many('4', 7) }]; // a canasta, but only 35 points
+  const at = extra => table({ hands: hand([...many('4', 7), ...extra]) });
+  const laid = E.apply(at([c('9')]), 0, { type: 'meld', groups });
+  assert.equal(E.apply(laid, 0, { type: 'discard', card: c('9') }).result.teams[0].out, 200);
+  assert.equal(E.apply(at([]), 0, { type: 'meld', groups }).result.teams[0].out, 200);
+  assert.throws(() => E.apply(at([c('9'), c('10')]), 0, { type: 'meld', groups }), /kræver 50/);
+});
+
+test('one card in hand may not take a pile of one card', () => {
+  const s = table({ phase: 'draw', pile: [c('K', 3)], melds: [{ K: many('K', 3) }, {}], hands: hand([c('5')]) });
+  assert.throws(() => E.apply(s, 0, { type: 'take', cards: [] }), /ét kort/);
+});
+
+test('with an empty stock a fitting top card must be taken', () => {
+  const at = (pile, melds = [{ K: many('K', 3) }, {}]) => table({ phase: 'draw', stock: [], pile, melds, hands: hand([c('5'), c('6')]) });
+  assert.throws(() => E.apply(at([c('9'), c('K', 3)]), 0, { type: 'draw' }), /skal tage bunken/);
+  assert.equal(E.apply(at([c('9'), c('K', 3)]), 0, { type: 'take', cards: [] }).phase, 'play');
+  for (const s of [at([c('2'), c('K', 3)]), at([c('K', 3), c('9')]), at([c('9'), c('K', 3)], [{}, {}])]) assert.equal(E.apply(s, 0, { type: 'draw' }).phase, 'over');
+});

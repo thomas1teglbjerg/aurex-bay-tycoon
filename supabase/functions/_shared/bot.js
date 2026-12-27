@@ -1,7 +1,7 @@
 // The computer player. It only gets viewFor(state, seat), so it never sees hidden cards.
 import {
   RULES, rankOf, isWild, isRed3, isBlack3, sum, pointsOf, teamOf, minimumFor, isCanasta, canastasOf,
-  hasOpened, isFrozen, pileBlocked
+  hasOpened, isFrozen, pileBlocked, mustTake, canOpen
 } from './engine.js';
 
 export const byRank = cards => {
@@ -58,7 +58,10 @@ function takeMove(v, team) {
 function meldMove(v, team) {
   if (!hasOpened(v, team)) {
     const groups = opening(v.hand, minimumFor(v.scores[team]));
-    return groups?.length ? { type: 'meld', groups } : null;
+    if (groups?.length) return { type: 'meld', groups };
+    // The whole hand at once needs no minimum.
+    const all = Object.entries(byRank(v.hand)).filter(([, c]) => c.length >= 3).map(([rank, cards]) => ({ rank, cards }));
+    return all.some(g => isCanasta(g.cards)) && canOpen(v, team, all, v.hand.length) ? { type: 'meld', groups: all } : null;
   }
   const melds = v.melds[team], need = RULES.CANASTAS_TO_GO_OUT[v.players];
   const ready = canastasOf(v, team) >= need;
@@ -114,25 +117,27 @@ function strands(v, team, move) {
   return left < 2 && canastasOf(v, team) + done < RULES.CANASTAS_TO_GO_OUT[v.players];
 }
 
+const draw = v => (mustTake(v) ? { type: 'take', cards: [] } : { type: 'draw' });
+
 // Plays well by fixed rules, at once.
 export function ruleMove(v) {
   const team = teamOf(v.seat);
   if (v.phase === 'draw') {
     const take = takeMove(v, team);
-    return take && !strands(v, team, take) ? take : { type: 'draw' };
+    return take && !strands(v, team, take) ? take : draw(v);
   }
   const meld = meldMove(v, team);
   return meld && !strands(v, team, meld) ? meld : discardMove(v, team);
 }
 
 // A move that is always legal, should the plan above be refused.
-export const safeMove = v => (v.phase === 'draw' ? { type: 'draw' } : discardMove(v, teamOf(v.seat)));
+export const safeMove = v => (v.phase === 'draw' ? draw(v) : discardMove(v, teamOf(v.seat)));
 
 // A weaker player: at each step it overlooks the good move with this probability (0-1).
 export function carelessMove(v, mistakes, rng = Math.random) {
   const good = ruleMove(v);
   if (rng() >= mistakes) return good;
-  if (v.phase === 'draw') return { type: 'draw' };
+  if (v.phase === 'draw') return draw(v);
   const cards = v.hand.filter(c => !isWild(c));
   return cards.length ? { type: 'discard', card: cards[Math.floor(rng() * cards.length)] } : discardMove(v, teamOf(v.seat));
 }

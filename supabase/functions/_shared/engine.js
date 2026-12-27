@@ -93,6 +93,14 @@ function checkMeld(cards, rank) {
   if (wild > RULES.MAX_WILD) fail('En udlægning må højst have 3 jokere eller toere');
 }
 
+// Closing the round in one go from the stock: such a hand needs no minimum for the first meld.
+const closesAtOnce = (s, groups, handSize) => handSize - groups.reduce((n, g) => n + g.cards.length, 0) < 2
+  && groups.filter(g => isCanasta(g.cards)).length >= RULES.CANASTAS_TO_GO_OUT[s.players];
+
+// Are these groups enough for the side's first meld, laid from the hand after drawing?
+export const canOpen = (s, team, groups, handSize) =>
+  sum(groups.flatMap(g => g.cards)) >= minimumFor(s.scores[team]) || closesAtOnce(s, groups, handSize);
+
 // Lays groups [{ rank, cards }] for a seat. `top` is the discard being taken, if any.
 function lay(s, seat, groups, top = null) {
   const team = teamOf(seat), hand = s.hands[seat], opened = hasOpened(s, team);
@@ -114,7 +122,7 @@ function lay(s, seat, groups, top = null) {
     s.melds[team][g.rank] = [...before, ...cards];
   }
   const need = minimumFor(s.scores[team]);
-  if (!opened && points < need) fail(`Første udlægning kræver ${need} point, du har ${points}`);
+  if (!opened && points < need && !(top === null && closesAtOnce(s, groups, hand.length))) fail(`Første udlægning kræver ${need} point, du har ${points}`);
   s.hands[seat] = hand.filter(c => !used.includes(c));
   if (top !== null) {
     const rest = s.pile.slice(0, -1);
@@ -165,7 +173,14 @@ export function pileBlocked(s) {
   if (top === undefined) return 'Bunken er tom';
   if (isWild(top)) return 'En joker eller toer øverst spærrer bunken';
   if (rankOf(top) === '3') return 'En treer øverst spærrer bunken';
+  if (s.pile.length === 1 && (s.hands ? s.hands[s.turn].length : s.counts[s.turn]) === 1) return 'Med ét kort på hånden må du ikke tage en bunke på ét kort';
   return null;
+}
+
+// With an empty stock a player must take the pile when its top card fits one of the side's melds.
+export function mustTake(s) {
+  const team = teamOf(s.turn);
+  return (s.stock ? s.stock.length : s.stockCount) === 0 && !pileBlocked(s) && !isFrozen(s.pile) && !!s.melds[team][rankOf(s.pile.at(-1))];
 }
 
 /* Moves:
@@ -190,6 +205,7 @@ export function act(s, seat, move) {
   s.last = { seat, type: move.type };
   if (move.type === 'draw') {
     if (s.phase !== 'draw') fail('Du har allerede trukket');
+    if (mustTake(s)) fail('Trækbunken er tom. Du skal tage bunken, for det øverste kort passer til jeres udlægning');
     const got = drawInto(s, seat, RULES.DRAW[s.players]);
     s.last.cards = got;
     if (got.length) s.phase = 'play';

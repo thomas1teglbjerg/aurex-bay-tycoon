@@ -1,6 +1,6 @@
 import {
   RULES, newGame, apply, viewFor, rankOf, suitOf, isRed, isWild, sum, teamOf, minimumFor,
-  isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked, closedByDiscard
+  isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked, closedByDiscard, canOpen, mustTake
 } from '../supabase/functions/_shared/engine.js';
 import { safeMove } from '../supabase/functions/_shared/bot.js';
 import { chooseMove, nextLevel, bandOf, EXPERIENCE } from '../supabase/functions/_shared/level.js';
@@ -180,7 +180,7 @@ function meld(target = null) {
   ui.draft = draft;
   ui.sel.clear();
   ui.error = '';
-  if (game.phase === 'play' && sum(draft.flatMap(g => g.cards)) >= minimumFor(game.scores[teamOf(ME)])) {
+  if (game.phase === 'play' && canOpen(game, teamOf(ME), draft, game.hands[ME].length)) {
     return play({ type: 'meld', groups: draft });
   }
   render();
@@ -267,7 +267,7 @@ function seatHTML(seat) {
 function myPlateHTML() {
   if (game.waiting) return `<div class="plate me" aria-hidden="true"><b>Er du klar?</b><span>${lastText()}</span></div>`;
   const on = game.turn === ME && game.phase !== 'over' && (!busy || game.last?.seat === ME);
-  const todo = game.phase === 'play' ? 'Læg ud eller kassér' : !game.stock.length ? 'Trækbunken er tom'
+  const todo = game.phase === 'play' ? 'Læg ud eller kassér' : mustTake(game) ? 'Tag bunken' : !game.stock.length ? 'Trækbunken er tom'
     : pileBlocked(game) ? 'Træk fra trækbunken' : 'Træk eller tag bunken';
   return `<div class="plate me${on ? ' on' : ''}" aria-hidden="true"><b>${on ? 'Din tur' : fullName()}</b><span>${on ? todo : `${game.hands[ME].length} kort`}</span></div>`;
 }
@@ -402,11 +402,14 @@ const showRules = () => open(`<h2>Sådan spiller du</h2>
   <li>Vælg ét kort, og tryk Kassér.</li></ul>
   <h3>Udlægninger</h3>
   <ul><li>Mindst 3 kort af samme værdi, heraf mindst 2 ægte. Jokere og toere kan erstatte andre kort, højst 3 i hver udlægning.</li>
-  <li>Jeres første udlægning i en runde skal give 50 point. Den skal give 90, når I har 1.500 point, 120 fra 3.000 og 15, hvis I er under nul. Flere udlægninger kan tælles sammen.</li></ul>
+  <li>Jeres første udlægning i en runde skal give 50 point. Den skal give 90, når I har 1.500 point, 120 fra 3.000 og 15, hvis I er under nul. Flere udlægninger kan tælles sammen.</li>
+  <li>Kan du lægge hele hånden på én gang med det antal canastaer, der kræves, behøver du ikke nå det antal point, hvis du har trukket fra trækbunken.</li></ul>
   <h3>Tag kasseringsbunken</h3>
   <ul><li>Det øverste kort skal lægges ud med det samme: med to ægte kort af samme værdi, med ét ægte kort og en joker eller toer, eller på en udlægning, I allerede har.</li>
   <li>Bunken er frossen, når der ligger en joker, en toer eller en rød treer i den. Så kræver det to ægte kort. Det samme gælder, indtil I har lagt ud.</li>
-  <li>En sort treer, en joker eller en toer øverst spærrer bunken for den næste spiller.</li></ul>
+  <li>En sort treer, en joker eller en toer øverst spærrer bunken for den næste spiller.</li>
+  <li>Har du kun ét kort på hånden, må du ikke tage en bunke på ét kort.</li>
+  <li>Når trækbunken er tom, skal du tage bunken, hvis det øverste kort passer til en af jeres udlægninger, og bunken ikke er frossen. Ellers slutter runden.</li></ul>
   <h3>Treere</h3>
   <ul><li>Røde treere lægges ned af sig selv, og du får et nyt kort. De giver 100 point hver eller 800 for alle fire, men trækkes fra, hvis I ikke har lagt ud.</li>
   <li>Sorte treere kan kun lægges ud, når du lukker spillet.</li></ul>
