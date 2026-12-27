@@ -30,7 +30,7 @@ test('the deal: 108 cards, no red threes in hand, a playable top card', () => {
 
 test('the first meld needs its minimum', () => {
   const s = table({ hands: hand([...many('5', 3), ...many('K', 4), c('6'), c('7')]) });
-  assert.throws(() => E.apply(s, 0, { type: 'meld', groups: [{ rank: '5', cards: many('5', 3) }] }), /needs 50/);
+  assert.throws(() => E.apply(s, 0, { type: 'meld', groups: [{ rank: '5', cards: many('5', 3) }] }), /kræver 50/);
   const ok = E.apply(s, 0, { type: 'meld', groups: [{ rank: '5', cards: many('5', 3) }, { rank: 'K', cards: many('K', 4) }] });
   assert.equal(ok.hands[0].length, 2);
   assert.equal(s.hands[0].length, 9, 'the old state is untouched');
@@ -40,8 +40,8 @@ test('the first meld needs its minimum', () => {
 test('melds need two naturals and at most three wild cards', () => {
   const s = table({ hands: hand([...many('A', 2), ...many('2', 4), c('6'), c('7')]) });
   const meld = cards => E.apply(s, 0, { type: 'meld', groups: [{ rank: 'A', cards }] });
-  assert.throws(() => meld([c('A'), c('2'), c('2', 1)]), /2 natural/);
-  assert.throws(() => meld([...many('A', 2), ...many('2', 4)]), /at most 3/);
+  assert.throws(() => meld([c('A'), c('2'), c('2', 1)]), /2 ægte/);
+  assert.throws(() => meld([...many('A', 2), ...many('2', 4)]), /højst have 3/);
   assert.equal(meld([...many('A', 2), ...many('2', 3)]).melds[0].A.length, 5);
 });
 
@@ -53,23 +53,23 @@ test('taking the pile: open, frozen and before the first meld', () => {
   const free = table({ ...base, melds: opened, hands: hand(mine) });
   assert.equal(take(free, [c('9', 1), c('2')]).melds[0]['9'].length, 3);
   const frozen = table({ ...base, pile: [c('2', 3), c('9')], melds: opened, hands: hand(mine) });
-  assert.throws(() => take(frozen, [c('9', 1), c('2')]), /frozen/);
-  assert.throws(() => take(table({ ...base, hands: hand(mine) }), [c('9', 1), c('2')]), /two natural/);
+  assert.throws(() => take(frozen, [c('9', 1), c('2')]), /frossen/);
+  assert.throws(() => take(table({ ...base, hands: hand(mine) }), [c('9', 1), c('2')]), /to ægte/);
   // only the top card counts towards the minimum, together with cards from the hand
   const first = table({ ...base, hands: hand([c('9', 1), c('9', 2), ...many('Q', 3)]) });
-  assert.throws(() => take(first, [c('9', 1), c('9', 2)]), /needs 50/);
+  assert.throws(() => take(first, [c('9', 1), c('9', 2)]), /kræver 50/);
   const done = take(first, [c('9', 1), c('9', 2)], [{ rank: 'Q', cards: many('Q', 3) }]);
   assert.deepEqual(done.hands[0], [c('7'), c('8')]);
   const joins = table({ ...base, melds: [{ 9: many('9', 3, 4) }, {}], hands: hand([c('5'), c('6')]) });
   assert.equal(take(joins, []).melds[0]['9'].length, 4);
   for (const top of [c('3'), c('2'), c('JOKER')]) {
-    assert.throws(() => take(table({ ...base, pile: [top], melds: opened, hands: hand(mine) }), []), /blocks/);
+    assert.throws(() => take(table({ ...base, pile: [top], melds: opened, hands: hand(mine) }), []), /spærrer/);
   }
 });
 
 test('going out needs a canasta and is scored', () => {
   const no = table({ melds: [{ K: many('K', 3) }, {}], hands: hand([c('K', 3), c('5')]) });
-  assert.throws(() => E.apply(no, 0, { type: 'meld', groups: [{ rank: 'K', cards: [c('K', 3)] }] }), /Keep at least 2/);
+  assert.throws(() => E.apply(no, 0, { type: 'meld', groups: [{ rank: 'K', cards: [c('K', 3)] }] }), /Behold mindst 2/);
   const s = table({
     melds: [{ K: many('K', 6) }, {}], reds: [[c('3', 1)], [c('3', 2)]], laid: [0, null, null, null], turnNo: 8,
     hands: hand([c('K', 6), c('5')])
@@ -92,7 +92,7 @@ test('going out concealed is worth 200', () => {
 test('black threes only when going out', () => {
   const threes = [c('3', 0), c('3', 3), c('3', 4)], groups = [{ rank: '3', cards: threes }];
   const melds = [{ K: many('K', 7) }, {}];
-  assert.throws(() => E.apply(table({ melds, hands: hand([...threes, c('5'), c('6')]) }), 0, { type: 'meld', groups }), /go out/);
+  assert.throws(() => E.apply(table({ melds, hands: hand([...threes, c('5'), c('6')]) }), 0, { type: 'meld', groups }), /går ud/);
   assert.equal(E.apply(table({ melds, hands: hand(threes) }), 0, { type: 'meld', groups }).phase, 'over');
 });
 

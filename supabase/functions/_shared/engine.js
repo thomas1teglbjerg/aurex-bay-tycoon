@@ -12,6 +12,8 @@ export const RULES = {
 
 const NAMES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 export const rankOf = c => (c >= 104 ? 'JOKER' : NAMES[c % 13]);
+const PLURAL = { A: 'esser', J: 'knægte', Q: 'damer', K: 'konger', JOKER: 'jokere' };
+export const pluralRank = r => PLURAL[r] || `${r}'ere`;
 export const suitOf = c => (c >= 104 ? '' : 'SHDC'[Math.floor((c % 52) / 13)]);
 export const isRed = c => 'HD'.includes(suitOf(c) || '-');
 export const isWild = c => c >= 104 || rankOf(c) === '2';
@@ -44,7 +46,7 @@ function shuffle(cards, rng) {
 }
 
 export function newGame(players, rng = Math.random) {
-  if (players !== 2 && players !== 4) fail('Canasta is for 2 or 4 players');
+  if (players !== 2 && players !== 4) fail('Canasta er for 2 eller 4 spillere');
   return deal({ players, scores: [0, 0], round: 0, dealer: Math.floor(rng() * players) }, rng);
 }
 
@@ -82,28 +84,28 @@ function drawInto(s, seat, n) {
 function checkMeld(cards, rank) {
   const wild = cards.filter(isWild).length, natural = cards.length - wild;
   if (rank === '3') {
-    if (wild || cards.some(isRed3) || cards.length < 3) fail('Black threes need three or more, without wild cards');
+    if (wild || cards.some(isRed3) || cards.length < 3) fail('Sorte treere kræver mindst 3 kort og ingen jokere');
     return;
   }
-  if (cards.length < 3) fail('A meld needs at least 3 cards');
-  if (natural < 2) fail('A meld needs at least 2 natural cards');
-  if (wild > RULES.MAX_WILD) fail('A meld can hold at most 3 wild cards');
+  if (cards.length < 3) fail('En udlægning skal have mindst 3 kort');
+  if (natural < 2) fail('En udlægning skal have mindst 2 ægte kort');
+  if (wild > RULES.MAX_WILD) fail('En udlægning må højst have 3 jokere eller toere');
 }
 
 // Lays groups [{ rank, cards }] for a seat. `top` is the discard being taken, if any.
 function lay(s, seat, groups, top = null) {
   const team = teamOf(seat), hand = s.hands[seat], opened = hasOpened(s, team);
   const used = groups.flatMap(g => g.cards);
-  if (!used.length && top === null) fail('Choose some cards first');
-  if (new Set(used).size !== used.length) fail('The same card is used twice');
-  if (used.some(c => !hand.includes(c))) fail('That card is not in your hand');
-  if (new Set(groups.map(g => g.rank)).size !== groups.length) fail('Only one meld of each rank');
+  if (!used.length && top === null) fail('Vælg nogle kort først');
+  if (new Set(used).size !== used.length) fail('Det samme kort er brugt to gange');
+  if (used.some(c => !hand.includes(c))) fail('Kortet er ikke på din hånd');
+  if (new Set(groups.map(g => g.rank)).size !== groups.length) fail('Der kan kun være én udlægning af hver værdi');
   let points = 0;
   const threes = groups.some(g => g.rank === '3');
   for (const g of groups) {
     const cards = top !== null && rankOf(top) === g.rank ? [...g.cards, top] : g.cards;
-    if (!NAMES.includes(g.rank) || g.rank === '2') fail('Wild cards need a meld to go on');
-    if (cards.some(c => !isWild(c) && rankOf(c) !== g.rank)) fail('A meld holds cards of one rank');
+    if (!NAMES.includes(g.rank) || g.rank === '2') fail('Jokere og toere skal lægges til en udlægning');
+    if (cards.some(c => !isWild(c) && rankOf(c) !== g.rank)) fail('En udlægning skal have kort af samme værdi');
     const before = s.melds[team][g.rank] || [];
     if (s.before.includes(g.rank)) s.laid[seat] = -1;
     checkMeld([...before, ...cards], g.rank);
@@ -111,7 +113,7 @@ function lay(s, seat, groups, top = null) {
     s.melds[team][g.rank] = [...before, ...cards];
   }
   const need = minimumFor(s.scores[team]);
-  if (!opened && points < need) fail(`Your first meld needs ${need} points, this is ${points}`);
+  if (!opened && points < need) fail(`Første udlægning kræver ${need} point, du har ${points}`);
   s.hands[seat] = hand.filter(c => !used.includes(c));
   if (top !== null) {
     const rest = s.pile.slice(0, -1);
@@ -121,10 +123,10 @@ function lay(s, seat, groups, top = null) {
   }
   if (s.laid[seat] === null) s.laid[seat] = s.turnNo;
   const left = s.hands[seat].length, ready = canastasOf(s, team) >= RULES.CANASTAS_TO_GO_OUT[s.players];
-  if (threes && (left > 1 || !ready)) fail('Black threes can only be melded when you go out');
+  if (threes && (left > 1 || !ready)) fail('Sorte treere kan kun lægges ud, når du går ud');
   if (left < 2 && !ready) {
     const n = RULES.CANASTAS_TO_GO_OUT[s.players];
-    fail(`Keep at least 2 cards until you have ${n === 1 ? 'a canasta' : n + ' canastas'}`);
+    fail(`Behold mindst 2 kort, indtil I har ${n === 1 ? 'en canasta' : n + ' canastaer'}`);
   }
   if (left === 0) finish(s, seat);
 }
@@ -155,9 +157,9 @@ function finish(s, out) {
 // Why the pile cannot be taken at all, or null.
 export function pileBlocked(s) {
   const top = s.pile.at(-1);
-  if (top === undefined) return 'The pile is empty';
-  if (isWild(top)) return 'A wild card on top blocks the pile';
-  if (rankOf(top) === '3') return 'A three on top blocks the pile';
+  if (top === undefined) return 'Bunken er tom';
+  if (isWild(top)) return 'En joker eller toer øverst spærrer bunken';
+  if (rankOf(top) === '3') return 'En treer øverst spærrer bunken';
   return null;
 }
 
@@ -169,39 +171,39 @@ export function pileBlocked(s) {
    { type: 'next' }                        deal the next round */
 export function apply(state, seat, move, rng = Math.random) {
   if (move.type === 'next') {
-    if (state.phase !== 'over' || state.winner !== null) fail('The round is not over');
+    if (state.phase !== 'over' || state.winner !== null) fail('Runden er ikke slut');
     return deal(state, rng);
   }
-  if (state.phase === 'over') fail('The round is over');
-  if (seat !== state.turn) fail('It is not your turn');
+  if (state.phase === 'over') fail('Runden er slut');
+  if (seat !== state.turn) fail('Det er ikke din tur');
   const s = structuredClone(state), team = teamOf(seat);
   s.last = { seat, type: move.type };
   if (move.type === 'draw') {
-    if (s.phase !== 'draw') fail('You have already drawn');
+    if (s.phase !== 'draw') fail('Du har allerede trukket');
     const got = drawInto(s, seat, RULES.DRAW[s.players]);
     s.last.cards = got;
     if (got.length) s.phase = 'play';
     else finish(s, null);
   } else if (move.type === 'take') {
-    if (s.phase !== 'draw') fail('You have already drawn');
+    if (s.phase !== 'draw') fail('Du har allerede trukket');
     const blocked = pileBlocked(s);
     if (blocked) fail(blocked);
     const top = s.pile.at(-1), rank = rankOf(top), cards = move.cards || [];
     const naturals = cards.filter(c => rankOf(c) === rank).length;
-    if (!hasOpened(s, team) && naturals < 2) fail(`Before your first meld you need two natural ${rank}s to take the pile`);
-    if (isFrozen(s.pile) && naturals < 2) fail(`The pile is frozen: you need two natural ${rank}s`);
+    if (!hasOpened(s, team) && naturals < 2) fail(`Før første udlægning skal du have to ægte ${pluralRank(rank)} for at tage bunken`);
+    if (isFrozen(s.pile) && naturals < 2) fail(`Bunken er frossen: du skal have to ægte ${pluralRank(rank)}`);
     s.last.count = s.pile.length;
     s.phase = 'play';
     lay(s, seat, [{ rank, cards }, ...(move.extra || [])], top);
   } else if (move.type === 'meld') {
-    if (s.phase !== 'play') fail('Draw a card first');
+    if (s.phase !== 'play') fail('Træk et kort først');
     s.last.ranks = move.groups.map(g => g.rank);
     lay(s, seat, move.groups);
   } else if (move.type === 'discard') {
-    if (s.phase !== 'play') fail('Draw a card first');
+    if (s.phase !== 'play') fail('Træk et kort først');
     const hand = s.hands[seat];
-    if (!hand.includes(move.card)) fail('That card is not in your hand');
-    if (hand.length === 1 && canastasOf(s, team) < RULES.CANASTAS_TO_GO_OUT[s.players]) fail('You cannot go out yet');
+    if (!hand.includes(move.card)) fail('Kortet er ikke på din hånd');
+    if (hand.length === 1 && canastasOf(s, team) < RULES.CANASTAS_TO_GO_OUT[s.players]) fail('Du kan ikke gå ud endnu');
     s.hands[seat] = hand.filter(c => c !== move.card);
     s.pile.push(move.card);
     s.last.card = move.card;
@@ -212,7 +214,7 @@ export function apply(state, seat, move, rng = Math.random) {
       s.before = Object.keys(s.melds[teamOf(s.turn)]);
       s.phase = 'draw';
     }
-  } else fail('Unknown move');
+  } else fail('Ukendt træk');
   return s;
 }
 

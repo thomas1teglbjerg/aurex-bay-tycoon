@@ -7,10 +7,12 @@ A web app for classic Canasta against the computer: 4 players in partnerships or
 - Computer player: `supabase/functions/_shared/bot.js`. It only gets `viewFor(state, seat)`, which hides other hands and the stock. Keep it that way.
 - Both files sit under `supabase/functions/_shared` so that a Supabase Edge Function can import them when online play is built.
 - UI: `js/main.js` renders the whole table from the state. The player is seat 0; teams are `seat % 2`. `ui.draft` collects groups until the side's first meld is worth enough. The game is saved in localStorage as `canasta-game`.
+- iPad in landscape is the primary screen, then iPad portrait, then phone. One player sits on each side of the table: you at the bottom, then clockwise left, top (partner), right. With 2 players the opponent sits at the top.
+- The table is `img/table.jpg`, the owner's artwork with the pile slots and lines removed. It is a `border-image` on `#app` (corners keep their shape at any screen size); slots, labels and lines are drawn in CSS in the same gold.
 - Cards are numbers 0–107 (two decks, then four jokers).
 - `js/config.js` holds the Supabase URL and public anon key. Nothing uses it yet.
 - `supabase/migrations` is the history of the live database (Aurex tables). Never edit or delete those files; add new ones.
 - After changing the rules or the bot run `npm test`.
-- UI copy is English, short and concrete. Touch targets at least 44 px (overlapped cards in the hand may show less).
+- Everything the player sees is in Danish (also the error messages in engine.js), short and concrete. Touch targets at least 44 px (overlapped cards in the hand may show less).
 
 Simplified: you don't ask your partner before going out, and taking the pile is never forced when the stock is empty.
