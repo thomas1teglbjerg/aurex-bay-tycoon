@@ -33,7 +33,7 @@ export function loginHTML(f) {
     player: `<h2>Hvor god er du til canasta?</h2><p>Så finder vi modstandere, der passer til dig. Dit niveau følger med, når du spiller.</p>
       ${f.names ? `<div class="two">${names}</div>` : ''}
       <div class="levels">${EXPERIENCE.map(([id, , name, text]) => `<label class="pick"><input type="radio" name="experience" value="${id}" ${v.experience === id ? 'checked' : ''} required><span><b>${name}</b><small>${text}</small></span></label>`).join('')}</div>
-      <h2>Hvilke regler vil du spille efter?</h2><p>Du kan altid skifte på forsiden.</p>
+      <h2>Hvilke regler vil du spille efter?</h2><p>Du kan altid skifte under Profil.</p>
       <div class="levels">${RULE_SETS.map(([id, name, text]) => `<label class="pick"><input type="radio" name="rules" value="${id}" ${v.rules === id ? 'checked' : ''} required><span><b>${name}</b><small>${text}</small></span></label>`).join('')}</div>
       <label class="pick"><input type="checkbox" name="visible" ${v.experience && !v.visible ? '' : 'checked'}><span><b>Andre spillere må møde mig</b><small>De møder en computer med dit fornavn og niveau. Intet andet vises.</small></span></label>
       ${note(f)}${button(f, 'Kom i gang')}<button type="button" class="link" data-act="logout">Log ud</button>`
@@ -51,7 +51,7 @@ export function homeHTML({ player, difficulty, auto, players, saved, offline, ne
   return `<main class="start home">
     <div class="col">${LOGO}
     <section class="mylevel"><b>${level}</b><div><h2>Dit niveau</h2><p>${bandOf(level)}, på en skala fra&nbsp;1&nbsp;til&nbsp;100</p></div></section>
-    ${news ? '<div class="news"><p><strong>Nyt:</strong> Nu kan I møde hinanden. Andre spillere kan møde en computer med dit fornavn og niveau. Du kan slå det fra nederst i Statistik.</p><button class="btn" data-act="news">OK</button></div>' : ''}
+    ${news ? '<div class="news"><p><strong>Nyt:</strong> Nu kan I møde hinanden. Andre spillere kan møde en computer med dit fornavn og niveau. Du kan slå det fra nederst i Profil.</p><button class="btn" data-act="news">OK</button></div>' : ''}
     ${saved ? '<button class="btn main big" data-act="resume">Fortsæt spillet</button>' : ''}</div>
     <div class="col">
     <section class="setup">
@@ -64,11 +64,14 @@ export function homeHTML({ player, difficulty, auto, players, saved, offline, ne
       <button class="btn line" data-act="auto" ${auto ? 'disabled' : ''}>${auto ? 'Passer til dit niveau' : 'Vælg det, der passer til mig'}</button>
     </section>
     <div class="seg" role="group" aria-label="Antal spillere">${[4, 2].map(n => `<button class="btn${players === n ? ' main' : ''}" data-players="${n}" aria-pressed="${players === n}">${n} spillere<small>${n === 4 ? 'Dig og en makker mod to' : 'Dig mod én'}</small></button>`).join('')}</div>
-    <div class="seg rules" role="group" aria-label="Regler">${RULE_SETS.map(([id, name]) => `<button class="btn${id === (player.rules || 'us') ? ' main' : ''}" data-rules="${id}" aria-pressed="${id === (player.rules || 'us')}">${name}</button>`).join('')}</div>
     <button class="btn ${saved ? 'line' : 'main'} big" data-act="new">${saved ? 'Start et nyt spil' : 'Spil'}</button>
     ${offline ? '<p class="info">Du er ikke på nettet. Dine spil gemmes her og sendes, når du er på igen.</p>' : ''}</div>
-    <footer><button class="link" data-act="stats">Statistik</button><button class="link" data-act="rules">Sådan spiller du</button><button class="link size" data-act="size">${sizeText()}</button><button class="link" data-act="logout">Log ud</button></footer></main>`;
+    <footer><button class="link" data-act="stats">Profil</button><button class="link" data-act="rules">Sådan spiller du</button><button class="link size" data-act="size">${sizeText()}</button><button class="link" data-act="logout">Log ud</button></footer></main>`;
 }
+
+// Which rules new games follow.
+const rulesHTML = player => `<h3>Regler</h3><p>Gælder, når du starter et nyt spil.</p>
+    <div class="buttons">${RULE_SETS.map(([id, name]) => `<button class="btn${id === (player.rules || 'us') ? ' main' : ''}" data-rules="${id}" aria-pressed="${id === (player.rules || 'us')}">${name}</button>`).join('')}</div>`;
 
 // May other players meet a computer with my name and level?
 const meetHTML = (player, error) => (player.visible === undefined ? '' : `<h3 id="meet">Andre spillere må møde mig</h3>
@@ -100,7 +103,7 @@ function curve(levels) {
 }
 
 export function statsHTML(player, games, error) {
-  const won = games.filter(g => g.won), head = `<h2>Statistik for ${esc(player.first_name)} ${esc(player.last_name)}</h2>`;
+  const won = games.filter(g => g.won), head = `<h2>${esc(player.first_name)} ${esc(player.last_name)}</h2>${rulesHTML(player)}<h3>Statistik</h3>`;
   const close = `${meetHTML(player, error)}<div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`;
   if (!games.length) return `${head}<p>Dit niveau er ${Math.round(player.level)}. Når du har spillet dit første spil færdigt, kan du se din udvikling her.</p>${close}`;
   let best = 0, run = 0;

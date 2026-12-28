@@ -439,7 +439,7 @@ const showMenu = () => open(`<h2>Menu</h2><p>Modstandernes niveau er ${game.diff
 const showRules = () => {
   const dk = rulesOf(game || player).danish, li = list => list.map(t => `<li>${t}</li>`).join('');
   open(`<h2>Sådan spiller du</h2>
-  <p><strong>${dk ? 'Danske' : 'Amerikanske'} regler.</strong> ${game ? 'Et spil beholder de regler, det er startet med.' : 'Du kan skifte på forsiden, før du starter et spil.'}</p>
+  <p><strong>${dk ? 'Danske' : 'Amerikanske'} regler.</strong> ${game ? 'Et spil beholder de regler, det er startet med.' : 'Du kan skifte under Profil, før du starter et spil.'}</p>
   <p>Læg kort af samme værdi ud på bordet. Syv eller flere er en canasta. Den første side med 5.000 point vinder.</p>
   <h3>Din tur</h3>
   <ul><li>${dk ? 'Træk to kort fra trækbunken' : 'Træk fra trækbunken: ét kort med 4 spillere, to med 2 spillere'}. Eller tag hele kasseringsbunken.</li>
@@ -627,7 +627,9 @@ document.addEventListener('click', e => {
   else if (b.dataset.rules) {
     player = { ...player, rules: b.dataset.rules };
     account.setRules(player.rules);
-    render();
+    render(); // the odds on the front page
+    open(statsHTML(player, account.cachedGames()));
+    dialog.querySelector(`[data-rules=${player.rules}]`).focus();
   }
   else if (b.dataset.players) choose({ players: +b.dataset.players });
 });
