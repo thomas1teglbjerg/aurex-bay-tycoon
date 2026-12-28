@@ -1,4 +1,4 @@
-// Classic Canasta rules. Pure: apply() returns a new state and throws on an illegal move.
+// Canasta by two sets of rules: 'us' (classic American) and 'dk' (as commonly played in Denmark). Pure: apply() returns a new state and throws on an illegal move.
 // Cards are numbers 0-107: two 52-card decks (0-103) and four jokers (104-107).
 
 export const RULES = {
@@ -6,9 +6,18 @@ export const RULES = {
   DEAL: { 2: 15, 4: 11 },
   DRAW: { 2: 2, 4: 1 },
   CANASTAS_TO_GO_OUT: { 2: 2, 4: 1 },
-  MAX_WILD: 3,
+  maxWild: () => 3, // in a meld with this many natural cards
   NATURAL: 500, MIXED: 300, OUT: 100, CONCEALED: 200, RED3: 100, ALL_RED3: 800
 };
+
+// Danish: always more natural cards than wild ones, wild cards are never discarded, the pile takes a pair,
+// nobody melds or takes the pile in the first lap, and the round is closed with a card on the pile.
+const DANISH = {
+  ...RULES, danish: true,
+  DEAL: { 2: 15, 4: 13 }, DRAW: { 2: 2, 4: 2 }, CANASTAS_TO_GO_OUT: { 2: 2, 4: 2 }, maxWild: natural => natural - 1
+};
+export const rulesOf = s => (s.rules === 'dk' ? DANISH : RULES);
+export const firstLap = s => s.rules === 'dk' && s.turnNo < s.players;
 
 const NAMES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 export const rankOf = c => (c >= 104 ? 'JOKER' : NAMES[c % 13]);
@@ -35,6 +44,13 @@ export const hasOpened = (s, team) => Object.keys(s.melds[team]).length > 0;
 export const canastasOf = (s, team) => Object.values(s.melds[team]).filter(isCanasta).length;
 export const isFrozen = pile => pile.some(c => isWild(c) || isRed3(c));
 
+// How many more wild cards a meld may take.
+export function spareWild(s, cards) {
+  const wild = cards.filter(isWild).length;
+  return rulesOf(s).maxWild(cards.length - wild) - wild;
+}
+export const canastasNeeded = s => rulesOf(s).CANASTAS_TO_GO_OUT[s.players];
+
 const fail = msg => { throw new Error(msg); };
 
 function shuffle(cards, rng) {
@@ -45,15 +61,15 @@ function shuffle(cards, rng) {
   return cards;
 }
 
-export function newGame(players, rng = Math.random) {
+export function newGame(players, rng = Math.random, rules = 'us') {
   if (players !== 2 && players !== 4) fail('Canasta er for 2 eller 4 spillere');
-  return deal({ players, scores: [0, 0], round: 0, dealer: Math.floor(rng() * players) }, rng);
+  return deal({ players, rules, scores: [0, 0], round: 0, dealer: Math.floor(rng() * players) }, rng);
 }
 
 function deal(prev, rng) {
   const { players } = prev;
   const s = {
-    players, scores: [...prev.scores], round: prev.round + 1, dealer: (prev.dealer + 1) % players,
+    players, rules: prev.rules, scores: [...prev.scores], round: prev.round + 1, dealer: (prev.dealer + 1) % players,
     stock: shuffle(Array.from({ length: 108 }, (_, i) => i), rng), pile: [],
     hands: Array.from({ length: players }, () => []),
     melds: [{}, {}], reds: [[], []],
@@ -64,7 +80,7 @@ function deal(prev, rng) {
     phase: 'draw', last: null, result: null, winner: null,
     known: Array.from({ length: players }, () => []) // cards everyone saw a player pick up with the pile
   };
-  for (let i = 0; i < players; i++) drawInto(s, i, RULES.DEAL[players]);
+  for (let i = 0; i < players; i++) drawInto(s, i, rulesOf(s).DEAL[players]);
   do s.pile.push(s.stock.pop()); while (isWild(s.pile.at(-1)) || isRed3(s.pile.at(-1)));
   s.turn = (s.dealer + 1) % players;
   return s;
@@ -82,7 +98,7 @@ function drawInto(s, seat, n) {
   return got;
 }
 
-function checkMeld(cards, rank) {
+export function checkMeld(s, cards, rank) {
   const wild = cards.filter(isWild).length, natural = cards.length - wild;
   if (rank === '3') {
     if (wild || cards.some(isRed3) || cards.length < 3) fail('Sorte treere kræver mindst 3 kort og ingen jokere');
@@ -90,12 +106,12 @@ function checkMeld(cards, rank) {
   }
   if (cards.length < 3) fail('En udlægning skal have mindst 3 kort');
   if (natural < 2) fail('En udlægning skal have mindst 2 ægte kort');
-  if (wild > RULES.MAX_WILD) fail('En udlægning må højst have 3 jokere eller toere');
+  if (spareWild(s, cards) < 0) fail(rulesOf(s).danish ? 'Der skal være flere ægte kort end jokere og toere' : 'En udlægning må højst have 3 jokere eller toere');
 }
 
 // Closing the round in one go from the stock: such a hand needs no minimum for the first meld.
-const closesAtOnce = (s, groups, handSize) => handSize - groups.reduce((n, g) => n + g.cards.length, 0) < 2
-  && groups.filter(g => isCanasta(g.cards)).length >= RULES.CANASTAS_TO_GO_OUT[s.players];
+const closesAtOnce = (s, groups, handSize) => !rulesOf(s).danish && handSize - groups.reduce((n, g) => n + g.cards.length, 0) < 2
+  && groups.filter(g => isCanasta(g.cards)).length >= canastasNeeded(s);
 
 // Are these groups enough for the side's first meld, laid from the hand after drawing?
 export const canOpen = (s, team, groups, handSize) =>
@@ -117,7 +133,7 @@ function lay(s, seat, groups, top = null) {
     if (cards.some(c => !isWild(c) && rankOf(c) !== g.rank)) fail('En udlægning skal have kort af samme værdi');
     const before = s.melds[team][g.rank] || [];
     if (s.before.includes(g.rank)) s.laid[seat] = -1;
-    checkMeld([...before, ...cards], g.rank);
+    checkMeld(s, [...before, ...cards], g.rank);
     points += sum(cards);
     s.melds[team][g.rank] = [...before, ...cards];
   }
@@ -132,10 +148,14 @@ function lay(s, seat, groups, top = null) {
     s.pile = [];
   }
   if (s.laid[seat] === null) s.laid[seat] = s.turnNo;
-  const left = s.hands[seat].length, ready = canastasOf(s, team) >= RULES.CANASTAS_TO_GO_OUT[s.players];
+  const left = s.hands[seat].length, ready = canastasOf(s, team) >= canastasNeeded(s);
+  if (rulesOf(s).danish) {
+    if (!left) fail('Behold ét kort at lukke med');
+    if (s.hands[seat].every(isWild)) fail('Behold et ægte kort, for jokere og toere må ikke kasseres');
+  }
   if (threes && (left > 1 || !ready)) fail('Sorte treere kan kun lægges ud, når du lukker spillet');
   if (left < 2 && !ready) {
-    const n = RULES.CANASTAS_TO_GO_OUT[s.players];
+    const n = canastasNeeded(s);
     fail(`Behold mindst 2 kort, indtil I har ${n === 1 ? 'en canasta' : n + ' canastaer'}`);
   }
   if (left === 0) finish(s, seat);
@@ -145,7 +165,7 @@ function finish(s, out) {
   const teams = [0, 1].map(team => {
     const melds = Object.values(s.melds[team]), n = s.reds[team].length;
     const red = n === 4 ? RULES.ALL_RED3 : n * RULES.RED3;
-    const concealed = out !== null && s.laid[out] === s.turnNo
+    const concealed = !rulesOf(s).danish && out !== null && s.laid[out] === s.turnNo
       && Object.entries(s.melds[teamOf(out)]).some(([r, m]) => isCanasta(m) && !s.before.includes(r));
     const row = {
       cards: sum(melds.flat()),
@@ -171,6 +191,7 @@ export const closedByDiscard = s => s.phase === 'over' && s.last?.type === 'disc
 export function pileBlocked(s) {
   const top = s.pile.at(-1);
   if (top === undefined) return 'Bunken er tom';
+  if (firstLap(s)) return 'I første omgang må ingen tage bunken';
   if (isWild(top)) return 'En joker eller toer øverst spærrer bunken';
   if (rankOf(top) === '3') return 'En treer øverst spærrer bunken';
   if (s.pile.length === 1 && (s.hands ? s.hands[s.turn].length : s.counts[s.turn]) === 1) return 'Med ét kort på hånden må du ikke tage en bunke på ét kort';
@@ -180,7 +201,7 @@ export function pileBlocked(s) {
 // With an empty stock a player must take the pile when its top card fits one of the side's melds.
 export function mustTake(s) {
   const team = teamOf(s.turn);
-  return (s.stock ? s.stock.length : s.stockCount) === 0 && !pileBlocked(s) && !isFrozen(s.pile) && !!s.melds[team][rankOf(s.pile.at(-1))];
+  return !rulesOf(s).danish && (s.stock ? s.stock.length : s.stockCount) === 0 && !pileBlocked(s) && !isFrozen(s.pile) && !!s.melds[team][rankOf(s.pile.at(-1))];
 }
 
 /* Moves:
@@ -206,7 +227,7 @@ export function act(s, seat, move) {
   if (move.type === 'draw') {
     if (s.phase !== 'draw') fail('Du har allerede trukket');
     if (mustTake(s)) fail('Trækbunken er tom. Du skal tage bunken, for det øverste kort passer til jeres udlægning');
-    const got = drawInto(s, seat, RULES.DRAW[s.players]);
+    const got = drawInto(s, seat, rulesOf(s).DRAW[s.players]);
     s.last.cards = got;
     if (got.length) s.phase = 'play';
     else finish(s, null);
@@ -216,6 +237,7 @@ export function act(s, seat, move) {
     if (blocked) fail(blocked);
     const top = s.pile.at(-1), rank = rankOf(top), cards = move.cards || [];
     const naturals = cards.filter(c => rankOf(c) === rank).length;
+    if (rulesOf(s).danish && naturals < 2) fail(`Du skal have to ægte ${pluralRank(rank)} på hånden for at tage bunken`);
     if (!hasOpened(s, team) && naturals < 2) fail(`Før første udlægning skal du have to ægte ${pluralRank(rank)} for at tage bunken`);
     if (isFrozen(s.pile) && naturals < 2) fail(`Bunken er frossen: du skal have to ægte ${pluralRank(rank)}`);
     s.last.count = s.pile.length;
@@ -223,13 +245,15 @@ export function act(s, seat, move) {
     lay(s, seat, [{ rank, cards }, ...(move.extra || [])], top);
   } else if (move.type === 'meld') {
     if (s.phase !== 'play') fail('Træk et kort først');
+    if (firstLap(s)) fail('I første omgang må ingen lægge ud');
     s.last.ranks = move.groups.map(g => g.rank);
     lay(s, seat, move.groups);
   } else if (move.type === 'discard') {
     if (s.phase !== 'play') fail('Træk et kort først');
     const hand = s.hands[seat];
     if (!hand.includes(move.card)) fail('Kortet er ikke på din hånd');
-    if (hand.length === 1 && canastasOf(s, team) < RULES.CANASTAS_TO_GO_OUT[s.players]) fail('Du kan ikke lukke spillet endnu');
+    if (rulesOf(s).danish && isWild(move.card) && (hand.length === 1 || !hand.every(isWild))) fail('Jokere og toere må ikke kasseres');
+    if (hand.length === 1 && canastasOf(s, team) < canastasNeeded(s)) fail('Du kan ikke lukke spillet endnu');
     s.hands[seat] = hand.filter(c => c !== move.card);
     s.pile.push(move.card);
     s.last.card = move.card;

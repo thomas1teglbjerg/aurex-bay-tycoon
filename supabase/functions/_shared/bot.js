@@ -1,6 +1,6 @@
 // The computer player. It only gets viewFor(state, seat), so it never sees hidden cards.
 import {
-  RULES, rankOf, isWild, isRed3, isBlack3, sum, pointsOf, teamOf, minimumFor, isCanasta, canastasOf,
+  rulesOf, firstLap, canastasNeeded, spareWild, rankOf, isWild, isRed3, isBlack3, sum, pointsOf, teamOf, minimumFor, isCanasta, canastasOf,
   hasOpened, isFrozen, pileBlocked, mustTake, canOpen
 } from './engine.js';
 
@@ -11,7 +11,8 @@ export const byRank = cards => {
 };
 
 // Groups worth at least the minimum, spending as few wild cards as possible.
-function opening(hand, need, start = null) {
+function opening(v, need, start = null) {
+  const { hand } = v, top = start ? [v.pile.at(-1)] : [];
   const used = new Set(start?.cards), rest = hand.filter(c => !used.has(c));
   const wild = rest.filter(isWild).sort((a, b) => pointsOf(a) - pointsOf(b));
   const groups = [];
@@ -30,7 +31,7 @@ function opening(hand, need, start = null) {
     points += sum(cards) + pointsOf(w);
   }
   const first = groups[0] || start;
-  if (points < need && first && wild.length) {
+  if (points < need && first && wild.length && spareWild(v, first === start ? [...first.cards, ...top] : first.cards) > 0) {
     const w = wild.pop();
     points += pointsOf(w);
     first.cards.push(w);
@@ -44,11 +45,11 @@ function takeMove(v, team) {
   if (!hasOpened(v, team)) {
     if (mine.length < 2) return null;
     const start = { rank, cards: [...mine], points: sum(mine) + pointsOf(top) };
-    const extra = opening(v.hand, minimumFor(v.scores[team]), start);
+    const extra = opening(v, minimumFor(v.scores[team]), start);
     return extra && { type: 'take', cards: start.cards, extra };
   }
   if (mine.length >= 2) return { type: 'take', cards: mine };
-  if (isFrozen(v.pile)) return null;
+  if (isFrozen(v.pile) || rulesOf(v).danish) return null; // takes a pair
   if (v.melds[team][rank]) return { type: 'take', cards: mine };
   const wild = v.hand.filter(isWild).sort((a, b) => pointsOf(a) - pointsOf(b));
   if (mine.length && wild.length && v.pile.length >= 4) return { type: 'take', cards: [mine[0], wild[0]] };
@@ -58,31 +59,36 @@ function takeMove(v, team) {
 // A wild card on a finished canasta is wasted, unless it empties the hand. This is the canasta that may take one
 // because the player can close the round in this very turn; a pure canasta is never spoiled.
 export function closingSpot(v, team) {
-  if (canastasOf(v, team) < RULES.CANASTAS_TO_GO_OUT[v.players]) return null;
+  if (canastasOf(v, team) < canastasNeeded(v)) return null;
+  const { danish } = rulesOf(v);
   const melds = Object.entries(v.melds[team]).filter(([r]) => r !== '3'), wild = v.hand.filter(isWild).length;
-  const spare = m => RULES.MAX_WILD - m.filter(isWild).length;
-  const spots = melds.filter(([, m]) => isCanasta(m) && m.some(isWild) && spare(m) > 0);
+  const spare = m => spareWild(v, m);
+  // Danish hands cannot discard a wild card, so there any meld will do to be rid of the last ones.
+  const spots = melds.filter(([, m]) => (isCanasta(m) ? m.some(isWild) : danish) && spare(m) > 0);
   if (!wild || !spots.length) return null;
   const sets = Object.entries(byRank(v.hand)).filter(([r, cards]) => !v.melds[team][r] && cards.length < 3).map(([, cards]) => cards.length);
   const pairs = Math.min(wild, sets.filter(n => n === 2).length); // a pair and a wild card make a meld
   const left = sets.reduce((t, n) => t + n, 0) - 2 * pairs + v.hand.filter(c => rankOf(c) === '3').length;
+  // By Danish rules one natural card must be left to close with.
+  if (danish && !left && !Object.entries(byRank(v.hand)).some(([r, cards]) => v.melds[team][r] || cards.length > 3)) return null;
   const room = spots.reduce((t, [, m]) => t + spare(m), 0);
   return left <= 1 && wild - pairs <= room ? spots[0][0] : null;
 }
 
 function meldMove(v, team) {
+  if (firstLap(v)) return null;
   if (!hasOpened(v, team)) {
-    const groups = opening(v.hand, minimumFor(v.scores[team]));
+    const groups = opening(v, minimumFor(v.scores[team]));
     if (groups?.length) return { type: 'meld', groups };
     // The whole hand at once needs no minimum.
     const all = Object.entries(byRank(v.hand)).filter(([, c]) => c.length >= 3).map(([rank, cards]) => ({ rank, cards }));
     return all.some(g => isCanasta(g.cards)) && canOpen(v, team, all, v.hand.length) ? { type: 'meld', groups: all } : null;
   }
-  const melds = v.melds[team], need = RULES.CANASTAS_TO_GO_OUT[v.players];
+  const melds = v.melds[team], need = canastasNeeded(v), keep = rulesOf(v).danish ? 1 : 0; // the card to close with
   const ready = canastasOf(v, team) >= need;
-  const room = ready ? v.hand.length : v.hand.length - 2; // cards that may leave the hand
+  const room = v.hand.length - (ready ? keep : 2); // cards that may leave the hand
   for (const [rank, cards] of Object.entries(byRank(v.hand))) {
-    const n = Math.min(cards.length, room);
+    const n = Math.min(cards.length, room, v.hand.filter(c => !isWild(c)).length - keep);
     if (n > 0 && (melds[rank] || n >= 3)) return { type: 'meld', groups: [{ rank, cards: cards.slice(0, n) }] };
   }
   const wild = v.hand.filter(isWild).sort((a, b) => pointsOf(a) - pointsOf(b));
@@ -94,9 +100,9 @@ function meldMove(v, team) {
   }
   const open = Object.entries(melds).filter(([r]) => r !== '3').sort((a, b) => b[1].length - a[1].length);
   for (const [rank, cards] of open) {
-    const missing = 7 - cards.length, spare = RULES.MAX_WILD - cards.filter(isWild).length;
+    const missing = 7 - cards.length, spare = spareWild(v, cards);
     // Finishing a canasta may use up the hand if it is the one that lets us go out.
-    const limit = canastasOf(v, team) + 1 >= need ? v.hand.length : room;
+    const limit = canastasOf(v, team) + 1 >= need ? v.hand.length - keep : room;
     if (missing > 0 && missing <= Math.min(spare, wild.length, limit)) {
       return { type: 'meld', groups: [{ rank, cards: wild.slice(0, missing) }] };
     }
@@ -112,15 +118,18 @@ function meldMove(v, team) {
 }
 
 function discardMove(v, team) {
-  const theirs = v.melds[1 - team], sets = byRank(v.hand), seen = {};
+  const theirs = v.melds[1 - team], sets = byRank(v.hand), seen = {}, { danish } = rulesOf(v);
   for (const c of v.pile) seen[rankOf(c)] = (seen[rankOf(c)] || 0) + 1;
   const cost = c => {
     if (isBlack3(c)) return v.pile.length > 5 ? -20 : 5;
     if (isWild(c)) return 200 + pointsOf(c);
     const r = rankOf(c), n = sets[r].length;
-    return (n - 1) * 30 + pointsOf(c) / 2 + (theirs[r] ? 40 + v.pile.length * 5 : 0) - (seen[r] || 0) * 6;
+    // By Danish rules the pile takes a pair from the hand, and few hold back a pair they could lay on their meld.
+    const risk = !theirs[r] ? 0 : danish ? -25 : 40 + v.pile.length * 5;
+    return (n - 1) * 30 + pointsOf(c) / 2 + risk - (seen[r] || 0) * 6;
   };
-  return { type: 'discard', card: [...v.hand].sort((a, b) => cost(a) - cost(b))[0] };
+  const natural = v.hand.filter(c => !isWild(c));
+  return { type: 'discard', card: (danish && natural.length ? natural : [...v.hand]).sort((a, b) => cost(a) - cost(b))[0] };
 }
 
 // Would this leave too few cards in the hand without the canastas needed to go out?
@@ -129,11 +138,15 @@ function strands(v, team, move) {
     ? [{ rank: rankOf(v.pile.at(-1)), cards: [...move.cards, v.pile.at(-1)] }, ...(move.extra || [])] : move.groups;
   const used = groups.reduce((t, g) => t + g.cards.length, 0);
   const left = v.hand.length + (move.type === 'take' ? v.pile.filter(c => !isRed3(c)).length : 0) - used;
+  if (rulesOf(v).danish) {
+    const gone = new Set(groups.flatMap(g => g.cards));
+    if (![...v.hand, ...(move.type === 'take' ? v.pile : [])].some(c => !gone.has(c) && !isWild(c) && !isRed3(c))) return true;
+  }
   const done = groups.filter(g => {
     const before = v.melds[team][g.rank] || [];
     return !isCanasta(before) && before.length + g.cards.length >= 7;
   }).length;
-  return left < 2 && canastasOf(v, team) + done < RULES.CANASTAS_TO_GO_OUT[v.players];
+  return left < 2 && canastasOf(v, team) + done < canastasNeeded(v);
 }
 
 const draw = v => (mustTake(v) ? { type: 'take', cards: [] } : { type: 'draw' });

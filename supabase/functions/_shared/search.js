@@ -2,7 +2,7 @@
 // that has been on the table, plays each possible move to the end of the round in many such deals,
 // and picks the move that wins the game most often. It only gets viewFor(state, seat).
 import {
-  RULES, act, rankOf, isWild, isCanasta, isRed3, isBlack3, pointsOf, teamOf, hasOpened, minimumFor, pileBlocked, sum
+  RULES, act, rankOf, isWild, isCanasta, isRed3, isBlack3, pointsOf, teamOf, hasOpened, minimumFor, pileBlocked, sum, spareWild, rulesOf, firstLap
 } from './engine.js';
 import { ruleMove, byRank, closingSpot } from './bot.js';
 
@@ -54,7 +54,7 @@ function candidates(v) {
     return list;
   }
   const melds = v.melds[team];
-  if (hasOpened(v, team)) {
+  if (firstLap(v)) { /* only a discard */ } else if (hasOpened(v, team)) {
     for (const [rank, cards] of sets) {
       if (melds[rank] || cards.length >= 3) list.push({ type: 'meld', groups: [{ rank, cards }] });
       else if (cards.length === 2 && wild.length) list.push({ type: 'meld', groups: [{ rank, cards: [...cards, wild[0]] }] });
@@ -74,6 +74,7 @@ function candidates(v) {
       if (cards.length >= 3) sizes.push({ rank, cards });
       if (cards.length >= 2) for (let n = 1; n <= Math.min(3, wild.length); n++) sizes.push({ rank, cards: [...cards, ...wild.slice(-n)] });
     }
+    for (let i = sizes.length; i--;) if (spareWild(v, sizes[i].cards) < 0) sizes.splice(i, 1);
     const ok = [];
     sizes.forEach((a, i) => {
       if (sum(a.cards) >= need) ok.push([a]);
@@ -87,6 +88,7 @@ function candidates(v) {
   const seen = new Set();
   for (const c of v.hand) {
     const r = isBlack3(c) ? 'black' : rankOf(c);
+    if (rulesOf(v).danish && isWild(c) && !v.hand.every(isWild)) continue;
     if (!seen.has(r)) { seen.add(r); list.push({ type: 'discard', card: c }); }
   }
   return list;

@@ -5,10 +5,10 @@ import { imagine } from '../supabase/functions/_shared/search.js';
 import { chooseMove, strength, chance, nextLevel, bandOf } from '../supabase/functions/_shared/level.js';
 
 // Whole games between two levels. Returns how often the first one wins.
-function duel(players, a, b, games) {
+function duel(players, a, b, games, rules) {
   let won = 0;
   for (let g = 0; g < games; g++) {
-    let s = E.newGame(players);
+    let s = E.newGame(players, Math.random, rules);
     while (s.winner === null) {
       if (s.phase === 'over') { s = E.apply(s, 0, { type: 'next' }); continue; }
       const v = E.viewFor(s, s.turn), move = chooseMove(v, (s.turn + g) % 2 ? b : a);
@@ -27,9 +27,9 @@ test('a higher level never has a weaker setting', () => {
 });
 
 test('higher levels beat lower ones in whole games', () => {
-  for (const n of [2, 4]) {
-    assert.ok(duel(n, 30, 5, 60) > 0.6);
-    assert.ok(duel(n, 75, 25, 12) > 0.6);
+  for (const rules of ['us', 'dk']) for (const n of [2, 4]) {
+    assert.ok(duel(n, 30, 5, 60, rules) > 0.6);
+    assert.ok(duel(n, 75, 25, 12, rules) > 0.6);
   }
 });
 
@@ -40,17 +40,17 @@ test('the player\'s level moves with the odds and finds the right place', () => 
   assert.ok(50 - after(false, 20) > 50 - after(false, 50) && after(false, 80) < 50);
   assert.ok(nextLevel(100, { difficulty: 100, players: 2, won: true, played: 0 }) <= 100 && nextLevel(1, { difficulty: 1, players: 2, won: false, played: 0 }) >= 1);
   // Players who start 30 levels wrong and always meet opponents at their shown level.
-  for (const players of [2, 4]) {
+  for (const rules of ['us', 'dk']) for (const players of [2, 4]) {
     let off = 0;
     for (let i = 0; i < 400; i++) {
       let shown = 40;
       for (let played = 0; played < 25; played++) {
         const difficulty = Math.round(shown);
-        shown = nextLevel(shown, { difficulty, players, played, won: Math.random() < chance(70, difficulty, players) });
+        shown = nextLevel(shown, { difficulty, players, rules, played, won: Math.random() < chance(70, difficulty, players, rules) });
       }
       off += shown - 70;
     }
-    console.log(`${players} players: after 25 games the average player is ${(off / 400).toFixed(1)} levels off`);
+    console.log(`${rules}, ${players} players: after 25 games the average player is ${(off / 400).toFixed(1)} levels off`);
     assert.ok(Math.abs(off / 400) < 12);
   }
 });

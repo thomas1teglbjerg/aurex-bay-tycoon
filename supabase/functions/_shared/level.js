@@ -1,23 +1,23 @@
 // One scale from 1 to 100 for both the computer players and the player.
-// How strong each step is was measured, not guessed: the computer players met each other in about 5,000 whole games
+// How strong each step is was measured, not guessed: the computer players met each other in thousands of whole games
 // (tests/ladder.mjs). The steps are as even as they can be for a table of 2 and a table of 4 together.
 import { ruleMove, carelessMove } from './bot.js';
 import { searchMove } from './search.js';
 
-// [level, play, rating with 2 players, rating with 4 players].
+// [level, play, rating with 2 players, rating with 4 players, and the same two under Danish rules].
 // Play below 0: how often it overlooks the good move. 0: plays by fixed rules. Above 0: deals imagined per move.
 // Ratings are Elo points: 400 more means winning 10 times as often as losing.
 const STEPS = [
-  [1, -0.55, -416, -718], [34, -0.35, -93, -345], [48, -0.18, -25, -158], [55, 0, 0, 0],
-  [82, 150, 490, 50], [94, 400, 600, 190], [100, 1500, 680, 250]
+  [1, -0.55, -416, -718, -690, -1171], [34, -0.35, -93, -345, -325, -588], [48, -0.18, -25, -158, -138, -241], [55, 0, 0, 0, 0, 0],
+  [82, 150, 490, 50, 89, 75], [94, 400, 600, 190, 330, 222], [100, 1500, 680, 250, 460, 322]
 ];
 // The two steps around a level, and how far between them it is.
 function around(level) {
   const i = Math.max(1, STEPS.findIndex(([l]) => l >= level)), a = STEPS[i - 1], b = STEPS[i];
   return [a, b, (level - a[0]) / (b[0] - a[0])];
 }
-function rating(level, players) {
-  const [a, b, t] = around(level), k = players === 2 ? 2 : 3;
+function rating(level, players, rules) {
+  const [a, b, t] = around(level), k = (players === 2 ? 2 : 3) + (rules === 'dk' ? 2 : 0);
   return a[k] + (b[k] - a[k]) * t;
 }
 
@@ -42,14 +42,14 @@ export function chooseMove(v, level, rng = Math.random) {
 
 // The player's chance of winning. With 4 players the partner is as good as the opponents,
 // so the player is only half of the side's strength.
-export const chance = (level, difficulty, players) =>
-  1 / (1 + 10 ** ((rating(difficulty, players) - rating(level, players)) / (players === 4 ? 2 : 1) / 400));
+export const chance = (level, difficulty, players, rules) =>
+  1 / (1 + 10 ** ((rating(difficulty, players, rules) - rating(level, players, rules)) / (players === 4 ? 2 : 1) / 400));
 
 // The level after a game. Beating strong opponents counts a lot, beating weak ones hardly at all.
 // The first games move it most, so that a wrong guess at the start is soon put right.
-export function nextLevel(level, { difficulty, players, won, played }) {
+export function nextLevel(level, { difficulty, players, rules, won, played }) {
   const step = (3 + 14 * 0.88 ** played) * (players === 4 ? 1.5 : 1); // one of four decides less, so each game must count more
-  const next = level + step * ((won ? 1 : 0) - chance(level, difficulty, players));
+  const next = level + step * ((won ? 1 : 0) - chance(level, difficulty, players, rules));
   return Math.round(Math.min(100, Math.max(1, next)) * 100) / 100;
 }
 

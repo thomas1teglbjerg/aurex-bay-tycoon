@@ -9,6 +9,8 @@ const note = f => (f.error ? `<p class="problem" role="alert">${esc(f.error)}</p
 const button = (f, text) => `<button class="btn main" ${f.wait ? 'disabled' : ''}>${f.wait ? 'Vent …' : text}</button>`;
 const PASSWORD = 'minlength="8"';
 
+export const RULE_SETS = [['dk', 'Danske regler', '13 kort, træk 2, luk med 2 canastaer'], ['us', 'Amerikanske regler', '11 kort, træk 1, luk med 1 canasta']];
+
 export const LOGO = '<h1 class="logo"><img src="img/logo.webp" width="960" height="603" alt="Kanasta. Til ære for Chr. Søndergaard"></h1>';
 
 // Large text for players with poor eyesight. Kept on the device, since the screens differ.
@@ -31,14 +33,16 @@ export function loginHTML(f) {
     player: `<h2>Hvor god er du til canasta?</h2><p>Så finder vi modstandere, der passer til dig. Dit niveau følger med, når du spiller.</p>
       ${f.names ? `<div class="two">${names}</div>` : ''}
       <div class="levels">${EXPERIENCE.map(([id, , name, text]) => `<label class="pick"><input type="radio" name="experience" value="${id}" ${v.experience === id ? 'checked' : ''} required><span><b>${name}</b><small>${text}</small></span></label>`).join('')}</div>
+      <h2>Hvilke regler vil du spille efter?</h2><p>Du kan altid skifte på forsiden.</p>
+      <div class="levels">${RULE_SETS.map(([id, name, text]) => `<label class="pick"><input type="radio" name="rules" value="${id}" ${v.rules === id ? 'checked' : ''} required><span><b>${name}</b><small>${text}</small></span></label>`).join('')}</div>
       <label class="pick"><input type="checkbox" name="visible" ${v.experience && !v.visible ? '' : 'checked'}><span><b>Andre spillere må møde mig</b><small>De møder en computer med dit fornavn og niveau. Intet andet vises.</small></span></label>
       ${note(f)}${button(f, 'Kom i gang')}<button type="button" class="link" data-act="logout">Log ud</button>`
   };
   return `<main class="start">${LOGO}<form class="login" data-form="${f.view}">${views[f.view]}</form><button class="link size" data-act="size">${sizeText()}</button></main>`;
 }
 
-export const oddsText = (level, difficulty, players) => {
-  const n = Math.round(chance(level, difficulty, players) * 10);
+export const oddsText = (level, difficulty, players, rules) => {
+  const n = Math.round(chance(level, difficulty, players, rules) * 10);
   return n >= 10 ? 'Du vinder næsten hver gang' : n <= 0 ? 'Du vinder næsten aldrig' : `Du vinder cirka ${n} ud af 10 spil`;
 };
 
@@ -47,19 +51,20 @@ export function homeHTML({ player, difficulty, auto, players, saved, offline, ne
   return `<main class="start home">
     <div class="col">${LOGO}
     <section class="mylevel"><b>${level}</b><div><h2>Dit niveau</h2><p>${bandOf(level)}, på en skala fra&nbsp;1&nbsp;til&nbsp;100</p></div></section>
-    ${news ? '<div class="news"><p><strong>Nyt:</strong> Nu kan I møde hinanden. Andre spillere kan møde en computer med dit fornavn og niveau. Du kan slå det fra nederst i Statistik.</p><button class="btn" data-act="news">OK</button></div>' : ''}</div>
+    ${news ? '<div class="news"><p><strong>Nyt:</strong> Nu kan I møde hinanden. Andre spillere kan møde en computer med dit fornavn og niveau. Du kan slå det fra nederst i Statistik.</p><button class="btn" data-act="news">OK</button></div>' : ''}
+    ${saved ? '<button class="btn main big" data-act="resume">Fortsæt spillet</button>' : ''}</div>
     <div class="col">
-    ${saved ? '<button class="btn main big" data-act="resume">Fortsæt spillet</button>' : ''}
     <section class="setup">
       <h2 id="how">Hvor svære modstandere?</h2>
       <div class="dial"><button class="btn" data-level="-1" aria-label="Lettere">−</button>
         <output for="level"><b>${difficulty}</b><span>${bandOf(difficulty)}</span></output>
         <button class="btn" data-level="1" aria-label="Sværere">+</button></div>
       <input type="range" id="level" min="1" max="100" value="${difficulty}" aria-labelledby="how" aria-valuetext="${difficulty}, ${bandOf(difficulty)}">
-      <p class="odds">${oddsText(player.level, difficulty, players)}</p>
+      <p class="odds">${oddsText(player.level, difficulty, players, player.rules)}</p>
       <button class="btn line" data-act="auto" ${auto ? 'disabled' : ''}>${auto ? 'Passer til dit niveau' : 'Vælg det, der passer til mig'}</button>
     </section>
     <div class="seg" role="group" aria-label="Antal spillere">${[4, 2].map(n => `<button class="btn${players === n ? ' main' : ''}" data-players="${n}" aria-pressed="${players === n}">${n} spillere<small>${n === 4 ? 'Dig og en makker mod to' : 'Dig mod én'}</small></button>`).join('')}</div>
+    <div class="seg rules" role="group" aria-label="Regler">${RULE_SETS.map(([id, name]) => `<button class="btn${id === (player.rules || 'us') ? ' main' : ''}" data-rules="${id}" aria-pressed="${id === (player.rules || 'us')}">${name}</button>`).join('')}</div>
     <button class="btn ${saved ? 'line' : 'main'} big" data-act="new">${saved ? 'Start et nyt spil' : 'Spil'}</button>
     ${offline ? '<p class="info">Du er ikke på nettet. Dine spil gemmes her og sendes, når du er på igen.</p>' : ''}</div>
     <footer><button class="link" data-act="stats">Statistik</button><button class="link" data-act="rules">Sådan spiller du</button><button class="link size" data-act="size">${sizeText()}</button><button class="link" data-act="logout">Log ud</button></footer></main>`;
@@ -117,6 +122,7 @@ export function statsHTML(player, games, error) {
       <tr><td>Runder, du har lukket</td><td>${num(total('closed'))} af ${num(total('rounds'))}</td></tr></tbody></table>
     <h3>Efter sværhedsgrad</h3><table>${heading('Modstandere')}<tbody>${BANDS.map(([from, name], i) => row(`${name} (${from}–${(BANDS[i + 1]?.[0] || 101) - 1})`, inBand(i))).join('')}</tbody></table>
     <h3>Efter antal spillere</h3><table>${heading('Bord')}<tbody>${row('4 spillere', games.filter(g => g.players === 4))}${row('2 spillere', games.filter(g => g.players === 2))}</tbody></table>
+    ${games.some(g => g.rules === 'dk') ? `<h3>Efter regler</h3><table>${heading('Regler')}<tbody>${RULE_SETS.map(([id, name]) => row(name, games.filter(g => (g.rules || 'us') === id))).join('')}</tbody></table>` : ''}
     ${metHTML(games)}
     <h3>Seneste spil</h3><table><thead><tr><th scope="col">Dato</th><th scope="col">Mod</th><th scope="col">Point</th><th scope="col">Niveau</th></tr></thead><tbody>
       ${games.slice(-10).reverse().map(g => `<tr><td>${new Date(g.finished_at).toLocaleDateString('da', { day: 'numeric', month: 'short' })}<br><strong>${g.won ? 'Vundet' : 'Tabt'}</strong></td><td>${g.difficulty}</td><td>${num(g.score_us)}<br>${num(g.score_them)}</td><td>${change(g)}</td></tr>`).join('')}</tbody></table>${close}`;

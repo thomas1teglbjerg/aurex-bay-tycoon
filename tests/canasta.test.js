@@ -176,3 +176,62 @@ test('bots only put a wild card on a finished canasta to close the round', () =>
   }
   assert.ok(laid > 0);
 });
+
+/* ---------- Danish rules ---------- */
+
+const danish = (over = {}) => table({ rules: 'dk', turnNo: 8, ...over });
+
+test('Danish: 13 cards, draw two, and nobody melds or takes the pile in the first lap', () => {
+  let s = E.newGame(4, seeded(3), 'dk');
+  assert.ok(s.hands.every(h => h.length === 13));
+  for (let i = 0; i < 4; i++) {
+    assert.match(E.pileBlocked(s), /første omgang/);
+    s = E.apply(s, s.turn, { type: 'draw' });
+    assert.equal(s.hands[s.turn].length, 15);
+    assert.throws(() => E.apply(s, s.turn, { type: 'meld', groups: [] }), /første omgang/);
+    s = E.apply(s, s.turn, { type: 'discard', card: s.hands[s.turn].find(x => !E.isWild(x)) });
+  }
+  assert.doesNotMatch(E.pileBlocked(s) || '', /første omgang/);
+  s = E.apply({ ...s, phase: 'over' }, 0, { type: 'next' });
+  assert.equal(s.rules, 'dk');
+  assert.equal(s.hands[0].length, 13, 'the rules follow into the next round');
+});
+
+test('Danish: more natural cards than wild ones in every meld', () => {
+  const s = danish({ melds: [{ 9: many('9', 3) }, {}], hands: hand([...many('K', 3), ...many('2', 4), c('6'), c('7')]) });
+  const meld = (rank, cards) => () => E.apply(s, 0, { type: 'meld', groups: [{ rank, cards }] });
+  assert.throws(meld('K', [...many('K', 2), ...many('2', 2)]), /flere ægte/);
+  assert.throws(meld('9', many('2', 3)), /flere ægte/);
+  assert.doesNotThrow(meld('9', many('2', 2)));
+  assert.doesNotThrow(meld('K', [...many('K', 3), ...many('2', 2)]));
+});
+
+test('Danish: wild cards are not discarded, and the pile takes a pair from the hand', () => {
+  const s = danish({ melds: [{ 9: many('9', 3) }, {}], hands: hand([c('2'), c('6'), c('7')]) });
+  assert.throws(() => E.apply(s, 0, { type: 'discard', card: c('2') }), /må ikke kasseres/);
+  assert.doesNotThrow(() => E.apply({ ...s, hands: hand([c('2'), c('2', 1)]) }, 0, { type: 'discard', card: c('2') }), 'nothing else to discard');
+  const take = (h, cards) => () => E.apply({ ...s, phase: 'draw', pile: [c('5'), c('9', 3)], hands: hand(h) }, 0, { type: 'take', cards });
+  assert.throws(take([c('9', 4), c('6'), c('7')], [c('9', 4)]), /to ægte/);
+  assert.throws(take([c('9', 4), c('2'), c('7')], [c('9', 4), c('2')]), /to ægte/);
+  assert.doesNotThrow(take([c('9', 4), c('9', 5), c('7')], [c('9', 4), c('9', 5)]));
+});
+
+test('Danish: two canastas and a last card on the pile close the round', () => {
+  const two = [{ 9: many('9', 7), 8: many('8', 7) }, {}];
+  const s = danish({ melds: two, hands: hand([c('9', 7), c('6')]) });
+  const all = { type: 'meld', groups: [{ rank: '9', cards: [c('9', 7)] }] };
+  const closed = E.apply(E.apply(s, 0, all), 0, { type: 'discard', card: c('6') });
+  assert.equal(closed.phase, 'over');
+  assert.equal(closed.result.teams[0].out, 100);
+  assert.throws(() => E.apply({ ...s, hands: hand([c('9', 7)]) }, 0, all), /lukke med/);
+  assert.throws(() => E.apply({ ...s, hands: hand([c('9', 7), c('2')]) }, 0, all), /ægte kort/);
+  assert.throws(() => E.apply({ ...s, melds: [{ 9: many('9', 7) }, {}], hands: hand([c('6')]) }, 0, { type: 'discard', card: c('6') }), /ikke lukke/);
+});
+
+test('Danish: computer players only make legal moves, and every game ends', () => {
+  for (const n of [2, 4]) for (let i = 0; i < 40; i++) {
+    let s = E.newGame(n, seeded(i), 'dk'), moves = 0;
+    while (s.winner === null && moves++ < 5000) s = s.phase === 'over' ? E.apply(s, 0, { type: 'next' }) : E.apply(s, s.turn, ruleMove(E.viewFor(s, s.turn)));
+    assert.notEqual(s.winner, null);
+  }
+});

@@ -1,6 +1,6 @@
 import {
-  RULES, newGame, apply, viewFor, rankOf, suitOf, isRed, isWild, sum, pointsOf, teamOf, minimumFor,
-  isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked, closedByDiscard, canOpen, mustTake
+  newGame, apply, viewFor, rankOf, suitOf, isRed, isWild, sum, pointsOf, teamOf, minimumFor,
+  isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked, closedByDiscard, canOpen, mustTake, checkMeld, firstLap, rulesOf
 } from '../supabase/functions/_shared/engine.js';
 import { safeMove } from '../supabase/functions/_shared/bot.js';
 import { chooseMove, nextLevel, bandOf, EXPERIENCE } from '../supabase/functions/_shared/level.js';
@@ -138,11 +138,11 @@ function count(s) {
   if (s.result.out === ME) s.closed++;
   if (s.winner === null) return;
   const won = s.winner === teamOf(ME), before = player.level, played = account.cachedGames().length;
-  const after = nextLevel(before, { difficulty: s.difficulty, players: s.players, won, played });
+  const after = nextLevel(before, { difficulty: s.difficulty, players: s.players, rules: s.rules, won, played });
   s.levels = [before, after];
   player = { ...player, level: after, current: null };
   account.saveResult({
-    id: s.id, finished_at: new Date().toISOString(), players: s.players, difficulty: s.difficulty, won,
+    id: s.id, finished_at: new Date().toISOString(), players: s.players, rules: s.rules || 'us', difficulty: s.difficulty, won,
     score_us: s.scores[0], score_them: s.scores[1], rounds: s.round, canastas: s.canastas, closed: s.closed,
     opponents: (s.seats || []).filter((p, i) => p?.key && teamOf(i) !== teamOf(ME)),
     level_before: before, level_after: after
@@ -169,6 +169,7 @@ function sortOut(cards) {
 
 // Turns the selected cards into melds. `target` is the rank of a meld that was tapped.
 function meld(target = null) {
+  if (firstLap(game)) return say('I første omgang må ingen lægge ud');
   const cards = [...ui.sel], wild = cards.filter(isWild), natural = cards.filter(c => !isWild(c));
   const ranks = [...new Set(natural.map(rankOf))];
   if (!cards.length) return say('Vælg kort på din hånd først');
@@ -187,12 +188,7 @@ function meld(target = null) {
     if (same) same.cards = [...same.cards, ...g.cards];
     else draft.push(g);
   }
-  for (const g of draft) {
-    const w = g.cards.filter(isWild).length;
-    if (g.cards.length - w < 2) return say('En udlægning skal have mindst 2 ægte kort');
-    if (w > RULES.MAX_WILD) return say('En udlægning må højst have 3 jokere eller toere');
-    if (g.cards.length < 3) return say('En udlægning skal have mindst 3 kort');
-  }
+  try { for (const g of draft) checkMeld(game, g.cards, g.rank); } catch (e) { return say(e.message); }
   ui.draft = draft;
   ui.sel.clear();
   ui.error = '';
@@ -272,7 +268,7 @@ function statusText() {
   if (game.phase === 'over') return 'Runden er slut';
   if (game.turn !== ME) return `${names()[game.turn]} spiller`;
   if (game.phase === 'draw') return game.stock.length ? 'Din tur: træk, eller tag bunken' : 'Trækbunken er tom: tag bunken, eller afslut runden';
-  return 'Læg ud, og kassér et kort';
+  return firstLap(game) ? 'Kassér et kort' : 'Læg ud, og kassér et kort';
 }
 
 // The other players sit left, across and right, with their cards face down.
@@ -290,7 +286,7 @@ function myPlateHTML() {
   if (game.waiting) return `<div class="plate me" aria-hidden="true"><b>Er du klar?</b><span>${lastText()}</span></div>`;
   const on = game.turn === ME && game.phase !== 'over' && (!busy || game.last?.seat === ME);
   const todo = ui.draft.length ? `${sum(ui.draft.flatMap(g => g.cards))} af ${minimumFor(game.scores[teamOf(ME)])} point`
-    : game.phase === 'play' ? 'Læg ud eller kassér' : mustTake(game) ? 'Tag bunken' : !game.stock.length ? 'Trækbunken er tom'
+    : game.phase === 'play' ? (firstLap(game) ? 'Kassér et kort' : 'Læg ud eller kassér') : mustTake(game) ? 'Tag bunken' : !game.stock.length ? 'Trækbunken er tom'
     : pileBlocked(game) ? 'Træk fra trækbunken' : 'Træk eller tag bunken';
   return `<div class="plate me${on ? ' on' : ''}" aria-hidden="true"><b>${on ? 'Din tur' : fullName()}</b><span>${on ? todo : `${game.hands[ME].length} kort`}</span></div>`;
 }
@@ -345,7 +341,7 @@ function render() {
   }
   const turn = myTurn(), draw = turn && game.phase === 'draw', playing = turn && game.phase === 'play';
   const closed = closedByDiscard(game), top = game.pile.at(closed ? -2 : -1), canTake = draw && !pileBlocked(game);
-  const frozen = !closed && game.pile.length > 0 && isFrozen(game.pile);
+  const frozen = !closed && game.pile.length > 0 && !rulesOf(game).danish && isFrozen(game.pile);
   app.innerHTML = `
     <header class="scores">${[0, 1].map(t => `<div class="score"><span>${teamNames()[t]}</span><b>${num(game.scores[t])}</b></div>`).join('')}</header>
     <nav class="tools">
@@ -431,7 +427,7 @@ function setBig(on) {
   else if (!busy) render(); // while cards move, the next step draws the table again
 }
 
-const showMenu = () => open(`<h2>Menu</h2><p>Modstandernes niveau er ${game.difficulty} (${bandOf(game.difficulty)}). Spillet gemmes hele tiden, så du kan fortsætte senere.</p>
+const showMenu = () => open(`<h2>Menu</h2><p>Modstandernes niveau er ${game.difficulty} (${bandOf(game.difficulty)}), og I spiller efter ${rulesOf(game).danish ? 'danske' : 'amerikanske'} regler. Spillet gemmes hele tiden, så du kan fortsætte senere.</p>
   <h3>Tempo</h3>
   <div class="buttons tempo">${Object.entries(TEMPO).map(([k, [name]]) => `<button class="btn${k === tempo ? ' main' : ''}" data-tempo="${k}" aria-pressed="${k === tempo}">${name}</button>`).join('')}</div>
   <h3>Animationer</h3>
@@ -440,36 +436,41 @@ const showMenu = () => open(`<h2>Menu</h2><p>Modstandernes niveau er ${game.diff
   <div class="buttons">${[[false, 'Normal'], [true, 'Stor']].map(([k, name]) => `<button class="btn${k === isBig() ? ' main' : ''}" data-size="${k}" aria-pressed="${k === isBig()}">${name}</button>`).join('')}</div>
   <div class="buttons"><button class="btn main" data-act="close">Spil videre</button><button class="btn" data-act="quit">Til forsiden</button></div>`);
 
-const showRules = () => open(`<h2>Sådan spiller du</h2>
+const showRules = () => {
+  const dk = rulesOf(game || player).danish, li = list => list.map(t => `<li>${t}</li>`).join('');
+  open(`<h2>Sådan spiller du</h2>
+  <p><strong>${dk ? 'Danske' : 'Amerikanske'} regler.</strong> ${game ? 'Et spil beholder de regler, det er startet med.' : 'Du kan skifte på forsiden, før du starter et spil.'}</p>
   <p>Læg kort af samme værdi ud på bordet. Syv eller flere er en canasta. Den første side med 5.000 point vinder.</p>
   <h3>Din tur</h3>
-  <ul><li>Træk fra trækbunken: ét kort med 4 spillere, to med 2 spillere. Eller tag hele kasseringsbunken.</li>
+  <ul><li>${dk ? 'Træk to kort fra trækbunken' : 'Træk fra trækbunken: ét kort med 4 spillere, to med 2 spillere'}. Eller tag hele kasseringsbunken.</li>
   <li>Læg ud, hvis du vil. Vælg kort, og tryk Læg ud, eller tryk på en af jeres udlægninger for at lægge til.</li>
-  <li>Vælg ét kort, og tryk Kassér.</li></ul>
+  <li>Vælg ét kort, og tryk Kassér.${dk ? ' Jokere og toere må ikke kasseres.' : ''}</li>${dk ? '<li>I første omgang må ingen lægge ud eller tage bunken.</li>' : ''}</ul>
   <h3>Udlægninger</h3>
-  <ul><li>Mindst 3 kort af samme værdi, heraf mindst 2 ægte. Jokere og toere kan erstatte andre kort, højst 3 i hver udlægning.</li>
+  <ul><li>Mindst 3 kort af samme værdi, heraf mindst 2 ægte. Jokere og toere kan erstatte andre kort, ${dk ? 'men der skal altid være flest ægte kort' : 'højst 3 i hver udlægning'}.</li>
   <li>Jeres første udlægning i en runde skal give 50 point. Den skal give 90, når I har 1.500 point, 120 fra 3.000 og 15, hvis I er under nul. Flere udlægninger kan tælles sammen.</li>
-  <li>Kan du lægge hele hånden på én gang med det antal canastaer, der kræves, behøver du ikke nå det antal point, hvis du har trukket fra trækbunken.</li></ul>
+  ${dk ? '' : '<li>Kan du lægge hele hånden på én gang med det antal canastaer, der kræves, behøver du ikke nå det antal point, hvis du har trukket fra trækbunken.</li>'}</ul>
   <h3>Tag kasseringsbunken</h3>
-  <ul><li>Det øverste kort skal lægges ud med det samme: med to ægte kort af samme værdi, med ét ægte kort og en joker eller toer, eller på en udlægning, I allerede har.</li>
+  <ul><li>Det øverste kort skal lægges ud med det samme: med to ægte kort af samme værdi fra din hånd${dk ? ', også når I allerede har en udlægning af den' : ', med ét ægte kort og en joker eller toer, eller på en udlægning, I allerede har'}.</li>
   <li>Er det jeres første udlægning, så vælg alle de kort, du vil lægge ud, også jokere og toere, og tryk på bunken. Det øverste kort tæller med i pointene, men ikke resten af bunken.</li>
-  <li>Bunken er frossen, når der ligger en joker, en toer eller en rød treer i den. Så kræver det to ægte kort. Det samme gælder, indtil I har lagt ud.</li>
-  <li>En sort treer, en joker eller en toer øverst spærrer bunken for den næste spiller.</li>
-  <li>Har du kun ét kort på hånden, må du ikke tage en bunke på ét kort.</li>
-  <li>Når trækbunken er tom, skal du tage bunken, hvis det øverste kort passer til en af jeres udlægninger, og bunken ikke er frossen. Ellers slutter runden.</li></ul>
+  ${li(dk ? ['En sort treer øverst spærrer bunken for den næste spiller.', 'Når trækbunken er tom, og du ikke tager bunken, slutter runden.'] : [
+    'Bunken er frossen, når der ligger en joker, en toer eller en rød treer i den. Så kræver det to ægte kort. Det samme gælder, indtil I har lagt ud.',
+    'En sort treer, en joker eller en toer øverst spærrer bunken for den næste spiller.',
+    'Har du kun ét kort på hånden, må du ikke tage en bunke på ét kort.',
+    'Når trækbunken er tom, skal du tage bunken, hvis det øverste kort passer til en af jeres udlægninger, og bunken ikke er frossen. Ellers slutter runden.'])}</ul>
   <h3>Treere</h3>
   <ul><li>Røde treere lægges ned af sig selv, og du får et nyt kort. De giver 100 point hver eller 800 for alle fire, men trækkes fra, hvis I ikke har lagt ud.</li>
   <li>Sorte treere kan kun lægges ud, når du lukker spillet.</li></ul>
   <h3>Luk spillet</h3>
-  <ul><li>Kom af med alle dine kort. Det kræver én canasta med 4 spillere og to med 2 spillere.</li>
-  <li>Kasserer du dit sidste kort, er det lukkekortet. Det lægges med bagsiden op.</li></ul>
+  <ul><li>Kom af med alle dine kort. Det kræver ${dk ? 'to canastaer' : 'én canasta med 4 spillere og to med 2 spillere'}.</li>
+  <li>${dk ? 'Dit sidste kort skal kasseres. Det er lukkekortet, og det' : 'Kasserer du dit sidste kort, er det lukkekortet. Det'} lægges med bagsiden op.</li></ul>
   <h3>Point</h3>
-  <table><tbody>${[['Joker', 50], ['Es og toer', 20], ['8 til konge', 10], ['4 til 7 og sort treer', 5], ['Ren canasta', 500], ['Canasta med joker eller toer', 300], ['Lukning', 100], ['Lukning på én tur (skjult)', 200]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
+  <table><tbody>${[['Joker', 50], ['Es og toer', 20], ['8 til konge', 10], ['4 til 7 og sort treer', 5], ['Ren canasta', 500], ['Canasta med joker eller toer', 300], ['Lukning', 100], ...(dk ? [] : [['Lukning på én tur (skjult)', 200]])].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
   <p>Kort, du har tilbage på hånden, trækkes fra.</p>
   <h3>Dit niveau</h3>
   <p>Både du og modstanderne har et niveau fra 1 til 100. Dit stiger, når du vinder, og falder, når du taber. Slår du svære modstandere, stiger det mest. Med 4 spillere er din makker lige så god som modstanderne.</p>
   <p>Står der et niveau ved et navn ved bordet, er det en rigtig spillers fornavn og niveau. Computeren spiller for dem, og det ændrer ikke deres niveau.</p>
   <div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`);
+};
 
 /* ---------- input ---------- */
 
@@ -496,7 +497,7 @@ async function start() {
   if (b) { b.disabled = true; b.textContent = 'Finder spillere …'; }
   const real = await account.opponents(level);
   if (id !== run || !player) return;
-  game = { ...newGame(players), seats: seating(players, real), id: newId(), difficulty: level, canastas: 0, closed: 0, waiting: true };
+  game = { ...newGame(players, Math.random, player.rules), seats: seating(players, real), id: newId(), difficulty: level, canastas: 0, closed: 0, waiting: true };
   ui = fresh();
   step();
 }
@@ -542,8 +543,8 @@ async function submit(values) {
     }
     if (view === 'player') {
       account.store.write('canasta-news-players', true); // told on this screen
-      const { first, last, experience } = form.values, visible = values.visible === 'on', level = EXPERIENCE.find(([id]) => id === experience)[1];
-      return enter(await account.createPlayer({ first_name: first.trim(), last_name: last.trim(), experience, start_level: level, level, visible }));
+      const { first, last, experience, rules } = form.values, visible = values.visible === 'on', level = EXPERIENCE.find(([id]) => id === experience)[1];
+      return enter(await account.createPlayer({ first_name: first.trim(), last_name: last.trim(), experience, start_level: level, level, visible, rules }));
     }
     if (view === 'reset') await account.newPassword(values.password);
     else await account[view === 'up' ? 'signUp' : 'signIn']({ ...values, email: values.email.trim(), first: values.first?.trim(), last: values.last?.trim() });
@@ -623,6 +624,11 @@ document.addEventListener('click', e => {
   }
   else if (b.dataset.view) { form = { view: b.dataset.view, values: form.values }; render(); }
   else if (b.dataset.level) choose({ auto: false, difficulty: Math.min(100, Math.max(1, difficulty() + +b.dataset.level)) });
+  else if (b.dataset.rules) {
+    player = { ...player, rules: b.dataset.rules };
+    account.setRules(player.rules);
+    render();
+  }
   else if (b.dataset.players) choose({ players: +b.dataset.players });
 });
 document.addEventListener('submit', e => {
@@ -636,7 +642,7 @@ document.addEventListener('input', e => {
   choice = { ...choice, auto: false, difficulty: d };
   b.textContent = d;
   name.textContent = bandOf(d);
-  app.querySelector('.odds').textContent = oddsText(player.level, d, choice.players);
+  app.querySelector('.odds').textContent = oddsText(player.level, d, choice.players, player.rules);
 });
 document.addEventListener('change', e => { if (e.target.id === 'level') choose({}); });
 addEventListener('resize', () => game && !busy && render());

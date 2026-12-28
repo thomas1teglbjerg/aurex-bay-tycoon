@@ -109,10 +109,7 @@ const waiting = () => read(own('unsent')) || [];
 export const unsent = () => waiting().length > 0;
 
 export async function createPlayer(p) {
-  if (!await insert('canasta_players', p, 'return=minimal', 'visible')) {
-    if (!p.visible) write(own('hide'), true); // said no before the database could hold it: load() passes it on
-    p = { ...p, visible: undefined };
-  }
+  if (!await insert('canasta_players', p, 'return=minimal', 'rules')) write(own('rules'), p.rules); // load() passes it on
   write(own('player'), p);
   return p;
 }
@@ -120,7 +117,7 @@ export async function createPlayer(p) {
 // Results that could not be sent are sent first, so the level from the server is the newest.
 async function send() {
   while (waiting().length) {
-    await insert('canasta_games?on_conflict=id', waiting()[0], 'return=minimal,resolution=ignore-duplicates', 'opponents');
+    await insert('canasta_games?on_conflict=id', waiting()[0], 'return=minimal,resolution=ignore-duplicates', 'rules');
     write(own('unsent'), waiting().slice(1));
   }
 }
@@ -137,6 +134,11 @@ export async function load() {
     player.visible = false;
     write(own('hide'), null);
   }
+  const chosen = read(own('rules')); // chosen here, but not on the server yet
+  if (chosen) {
+    player.rules = chosen;
+    sendRules();
+  }
   const games = [];
   for (;;) { // the server gives at most 1000 rows at a time
     const page = await rest(`canasta_games?select=*&order=finished_at.asc,id&limit=1000&offset=${games.length}`);
@@ -152,6 +154,17 @@ export async function load() {
 export async function opponents(difficulty) {
   const slow = new Promise(done => setTimeout(() => done([]), 2000));
   return Promise.race([rest('rpc/canasta_opponents', { method: 'POST', body: { difficulty } }), slow]).catch(() => []);
+}
+// Which rules the player's new games follow. Works offline too: it is sent later.
+const sendRules = () => {
+  const rules = read(own('rules'));
+  return rest(`canasta_players?id=eq.${userId()}`, { method: 'PATCH', body: { rules }, headers: { Prefer: 'return=minimal' } })
+    .then(() => { if (read(own('rules')) === rules) write(own('rules'), null); }).catch(() => {});
+};
+export function setRules(rules) {
+  write(own('rules'), rules);
+  write(own('player'), { ...cachedPlayer(), rules });
+  sendRules();
 }
 export async function setVisible(visible) {
   await rest(`canasta_players?id=eq.${userId()}`, { method: 'PATCH', body: { visible }, headers: { Prefer: 'return=minimal' } });
