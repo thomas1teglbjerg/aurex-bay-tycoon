@@ -8,6 +8,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { background: #04300f; color: #fff; }
+body.still { position: fixed; left: 0; right: 0; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
 h1, h2, p { margin: 0; }
@@ -169,7 +170,7 @@ h1, h2, p { margin: 0; }
 .turn .back { transform: rotateY(180deg); }
 
 /* Dialogs */
-dialog { border: 0; border-radius: 18px; padding: 22px; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; color: var(--ink); background: #fff; }
+dialog { border: 0; border-radius: 18px; padding: 22px; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; color: var(--ink); background: #fff; }
 dialog::backdrop { background: #000a; }
 dialog h2 { font-size: 26px; letter-spacing: -.02em; line-height: 1.15; margin-bottom: 12px; text-wrap: balance; }
 dialog h3 { margin: 18px 0 4px; font-size: 17px; }

@@ -386,9 +386,21 @@ function open(html, closable = true, css = '') {
   dialog.className = css;
   dialog.innerHTML = html;
   dialog.oncancel = e => { if (!closable) e.preventDefault(); };
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    dialog.showModal();
+    // Safari on iPad and iPhone scrolls the page behind instead of the dialog, so the page is held still meanwhile.
+    document.body.style.top = `${-scrollY}px`;
+    document.body.classList.add('still');
+  }
   dialog.scrollTop = 0;
 }
+dialog.addEventListener('close', () => {
+  if (dialog.open || !document.body.classList.contains('still')) return;
+  const y = -parseFloat(document.body.style.top);
+  document.body.classList.remove('still');
+  document.body.style.top = '';
+  scrollTo(0, y);
+});
 
 function showResult() {
   const { teams, out } = game.result, t = teamNames();
