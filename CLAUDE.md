@@ -21,8 +21,10 @@ A web app for classic Canasta against the computer: 4 players in partnerships or
 - Going out is called "at lukke spillet" / "lukning" (owner's wish), never "gå ud". A last card that is discarded (`closedByDiscard`) lies face down and askew on the pile.
 - Whose turn it is shows only on the name plates (yours sits above the buttons and says what to do). No glowing rings around the piles or melds (owner's wish).
 - Every round waits (`game.waiting`) until the player presses Klar, and everyone's first turn in a round is played slower than the chosen tempo (`FIRST` in main.js); both are the owner's wish.
+- The points needed for the first meld are shown only above the hand while a round waits for Klar (owner's wish: not on the table during play). While the player collects cards for it, the own name plate shows "60 af 90 point".
 - Winning the whole game shows `showWin()`: a full-screen celebration (`js/party.js`: the cup and the confetti on a canvas), with the points one tap away. With animations off it stands still. Losing shows the ordinary result.
-- Keep the card faces as they are (owner's decision): A K Q J, JO, same sizes.
+- Large text: `html.big` (menu, front page and login; `canasta-big` in localStorage, per device). All of it is the last block in style.css: larger cards and text (the owner found 44 px ranks too big; they are 37 now), and in landscape the piles move to the right of the melds. Check every new element in both sizes.
+- Keep the card faces as they are (owner's decision): A K Q J, JO, same sizes. Only large text changes them.
 - On iPad the front page fills the frame (owner's wish: not everything centred): logo and level to the left, the new game to the right, a small menu (Statistik, Sådan spiller du, Log ud) at the bottom. No greeting.
 - The app is called Kanasta, as in the owner's logo (`img/logo.webp`, cut free of its background; login and front page). The home screen icon is the owner's four suits (`img/kanasta-*.png`); give the files a new name if it changes, since iPads keep old icons. In the game and the rules it is still a "canasta".
 - Card backs are the owner's artwork: `img/back.jpg`, `back-small.jpg` (other players' hands) and `back-side.jpg` (rotated, for left and right).

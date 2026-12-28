@@ -56,7 +56,8 @@ h1, h2, p { margin: 0; }
 .setup input { width: 100%; height: 44px; margin: 0; accent-color: var(--sun); touch-action: pan-y; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .seg .btn { padding: 10px; border: 1px solid var(--line); line-height: 1.25; } .seg small { display: block; font-weight: 500; font-size: 14px; }
-.home footer { display: flex; gap: 10px 28px; } .home footer .link { font-size: 16px; } .home footer .link:last-child { margin-left: auto; }
+.start > .size { justify-self: center; }
+.home footer { display: flex; flex-wrap: wrap; gap: 0 28px; } .home footer .link { font-size: 16px; } .home footer .link:last-child { margin-left: auto; }
 /* iPad: the front page fills the frame. */
 @media (min-width: 700px) and (min-height: 600px) {
   .home { margin: 0; width: 100%; min-height: 100%; padding: 26px 46px 10px; gap: 20px; grid-template-rows: auto 1fr auto; }
@@ -118,7 +119,6 @@ h1, h2, p { margin: 0; }
 .side.theirs { justify-content: flex-end; }
 .side h2 { font-size: 14px; font-weight: 600; color: var(--soft); margin-bottom: 5px; text-align: center; }
 .melds { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 8px 10px; }
-.need { font-weight: 500; margin-left: 10px; color: var(--gold); }
 .meld { display: flex; flex-direction: column-reverse; border-radius: var(--r); --r: 5px; }
 .meld .card { width: var(--mw); height: calc(var(--mw) * 1.4); border-color: #17212d73; box-shadow: 0 1px 2px #0006; }
 .meld .card + .card { margin-bottom: calc(var(--off, 6px) - var(--mw) * 1.4); }
@@ -244,3 +244,66 @@ dialog.win { width: 100vw; height: 100dvh; max-width: none; max-height: none; bo
   .actions { flex-direction: row; flex-wrap: wrap; width: auto; padding: 0 20px; } .actions .btn { flex: 1; min-height: 46px; } .btn.ready { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Large text (html.big): bigger letters and cards. In landscape the two piles move to the right, so that the melds get the height. */
+.big { --soft: #fff; --line: #e0c37acc; --muted: #3c433e; --cw: 100px; --ch: 140px; --mw: 86px; --seat: 128px; --spread: 180px; }
+.big .card .c { font-size: 37px; top: 5px; left: 6px; letter-spacing: -.05em; } .big .card .s { font-size: 31px; top: 41px; left: 7px; } .big .card .m { display: none; }
+.big .slot .card .c { font-size: 52px; } .big .slot .card .s { font-size: 48px; top: 56px; }
+.big .meld .card .c { font-size: calc(var(--mw) * .47); top: 3px; left: 5px; } .big .meld .card .s { font-size: calc(var(--mw) * .4); top: calc(var(--mw) * .47 + 5px); left: 6px; }
+.big .row { margin-bottom: calc(var(--ch) * -.39); } .big .row:last-child { margin-bottom: 0; }
+.big .row .card.sel { box-shadow: 0 0 0 5px var(--sun); } .big .row .card.new { border-top-width: 7px; }
+.big .score span { font-size: 21px; max-width: 185px; } .big .score b { font-size: 36px; } .big .scores { gap: 28px; }
+.big .icon { width: 60px; height: 60px; } .big .icon svg { width: 38px; height: 38px; stroke-width: 2.4; }
+.big .plate b { font-size: 22px; } .big .plate span { font-size: 20px; } .big .seat:not(.top) .plate { padding: 6px 5px; } .big .seat:not(.top) .plate b { max-width: 116px; font-size: 20px; } .big .seat.top .plate b { max-width: 220px; }
+.big .seat.top .plate { display: flex; gap: 14px; align-items: baseline; }
+.big .plate.me { padding: 8px 6px; } .big .plate.me span { white-space: normal; }
+.big .side h2 { font-size: 21px; }
+.big .stack { min-width: 170px; } .big .stack .name { font-size: 19px; letter-spacing: 0; text-transform: none; color: #fff; margin-top: 4px; line-height: 1.15; } .big .stack small { font-size: 19px; }
+.big .btn { font-size: 21px; min-height: 58px; } .big .actions { width: 190px; } .big .btn.ready { font-size: 34px; min-height: 124px; }
+.big .error { font-size: 22px; } .big .dial .btn { font-size: 46px; } .big .btn:disabled { color: #ffffffb8; } .big .btn.main:disabled { color: var(--ink); }
+.big dialog:not(.win) { zoom: 1.3; width: min(620px, calc((100vw - 24px) / 1.3)); max-height: calc((100dvh - 24px) / 1.3); } .big dialog .btn { font-size: 17px; min-height: 48px; }
+.big .party .final { font-size: 28px; } .big .final b { font-size: 38px; } .big .party .rise { font-size: 25px; } .big .rise b { font-size: 32px; } .big .win .buttons .btn { font-size: 24px; min-height: 66px; }
+.big .start:not(.home) { width: min(620px, 100%); padding: 8px 12px; gap: 8px; } .big .start:not(.home) .logo img { width: min(290px, 74%); } .big .start h2 { font-size: 27px; } .big .start p, .big .field { font-size: 21px; } .big .field input { font-size: 25px; min-height: 62px; } .big .link, .big .home footer .link { font-size: 22px; }
+.big .pick b { font-size: 23px; } .big .pick small { font-size: 20px; } .big .pick input { width: 28px; height: 28px; }
+.big .mylevel p, .big .news p, .big .dial output span { font-size: 21px; } .big .seg .btn { font-size: 24px; } .big .seg small { font-size: 18px; font-weight: 600; } .big .home .btn.big { font-size: 29px; }
+.big .setup input { height: 54px; } .big .odds { font-size: 23px !important; } .big .setup .btn.line { font-size: 21px; }
+@media (min-width: 700px) and (min-height: 600px) { .big .home { width: 100%; } }
+@media (min-width: 900px) and (orientation: landscape) {
+  .big .felt { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr) auto; gap: 8px 16px; }
+  .big .seat.top { justify-content: flex-end; padding-right: 7%; }
+  .big .side { grid-column: 1; } .big .side.theirs { justify-content: flex-start; }
+  .big .middle { grid-area: 1 / 2 / 3 / 3; grid-template-columns: auto; align-content: space-evenly; gap: 6px; }
+  .big .middle::before, .big .middle::after { display: none; }
+}
+@media (min-width: 900px) and (max-height: 790px) and (orientation: landscape) {
+  .big { --cw: 86px; --ch: 118px; --mw: 74px; --spread: 120px; }
+  .big .score span { max-width: 150px; }
+  .big .card .c { font-size: 35px; top: 4px; } .big .card .s { font-size: 27px; top: 38px; }
+  .big .slot .card .c { font-size: 44px; } .big .slot .card .s { font-size: 40px; top: 49px; }
+  .big .stack .name, .big .stack small { font-size: 17px; margin: 0; line-height: 1.1; } .big .slot { height: calc(var(--ch) + 8px); } .big .icon { width: 52px; height: 52px; }
+  .big .actions { gap: 6px; } .big .btn { min-height: 52px; } .big .btn.ready { min-height: 84px; }
+  .big .setup { gap: 2px; padding: 8px 20px; } .big .setup input { height: 40px; } .big .home .btn.big { min-height: 54px; font-size: 25px; } .big .seg .btn { font-size: 21px; } .big .seg small { font-size: 17px; } .big .setup .btn.line { min-height: 44px; }
+}
+@media (min-width: 700px) and (max-width: 899px) {
+  .big .score span { font-size: 19px; max-width: 170px; } .big .score b { font-size: 32px; } .big .scores { gap: 18px; }
+  .big #app.table { grid-template: "scores scores tools" auto "top top top" auto "left felt right" minmax(0, 1fr) "mine mine mine" auto / var(--seat) minmax(0, 1fr) var(--seat); }
+  .big .mine { padding: 0 30px 2px; } .big .felt { padding: 0 2px; }
+}
+@media (max-width: 699px) {
+  .big { --cw: 60px; --ch: 84px; --mw: 52px; --seat: 40px; --spread: 100px; }
+  .big .card .c { font-size: 27px; top: 2px; left: 4px; } .big .card .s { font-size: 21px; top: 28px; left: 5px; }
+  .big .slot .card .c { font-size: 34px; } .big .slot .card .s { font-size: 30px; top: 36px; }
+  .big .score span { font-size: 16px; max-width: 102px; } .big .score b { font-size: 26px; } .big .scores { gap: 12px; padding-left: 22px; }
+  .big .tools .icon { width: 48px; height: 48px; } .big .icon svg { width: 32px; height: 32px; }
+  .big .plate b, .big .plate span { font-size: 18px; } .big .seat:not(.top) .plate { padding: 8px 3px; } .big .seat:not(.top) .plate b { max-width: none; font-size: 17px; max-height: 110px; }
+  .big .side h2 { font-size: 17px; }
+  .big .stack { min-width: 0; } .big .stack .name { font-size: 15px; } .big .stack small { font-size: 16px; }
+  .big .mine { padding: 0 0 4px; } .big .actions { width: auto; padding: 0 14px; } .big .btn { font-size: 20px; min-height: 54px; } .big .btn.ready { min-height: 64px; }
+  .big dialog:not(.win) { zoom: 1.2; width: calc((100vw - 16px) / 1.2); max-height: calc((100dvh - 16px) / 1.2); }
+  .big .seg .btn { font-size: 21px; } .big .seg small { font-size: 17px; } .big .home footer { gap: 0 22px; }
+}
+
+/* The points for the first meld, while a round waits for Klar */
+.error.info { left: 56px; transform: none; bottom: calc(100% + 8px); padding: 7px 14px; background: var(--deep); color: #fff; border: 1px solid var(--line); }
+@media (max-width: 1100px) { .big .error.info { font-size: 19px; padding: 7px 10px; } }
+@media (max-width: 699px) { .error.info { position: static; order: -1; align-self: center; margin: 0 auto 4px; } .big .error.info { font-size: 18px; } }

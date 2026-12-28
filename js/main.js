@@ -6,7 +6,7 @@ import { safeMove } from '../supabase/functions/_shared/bot.js';
 import { chooseMove, nextLevel, bandOf, EXPERIENCE } from '../supabase/functions/_shared/level.js';
 import * as account from './account.js';
 import { CUP, confetti } from './party.js';
-import { esc, LOGO, loginHTML, homeHTML, statsHTML, oddsText } from './screens.js';
+import { isBig, sizeText, esc, LOGO, loginHTML, homeHTML, statsHTML, oddsText } from './screens.js';
 import { snapshot, animate, clear, CLOSE_TURN } from './anim.js';
 
 const ME = 0, PAUSE = 800; // ms before a computer player's next move
@@ -129,7 +129,7 @@ async function think(view, level) {
       setTimeout(() => { if (answers.delete(id)) done(null); }, 10000);
     });
   }
-  return move || (worker ? safeMove(view) : chooseMove(view, level));
+  try { return move || (worker ? safeMove(view) : chooseMove(view, level)); } catch { return safeMove(view); } // a game never stops
 }
 
 // Adds a finished round to the game's own figures, and a finished game to the player's history.
@@ -253,9 +253,7 @@ function sideHTML(team) {
   const body = list.map(([r, m]) => meldHTML(r, m, { team, mine: mine && myTurn() })).join('')
     + draft.map(g => meldHTML(g.rank, g.cards, { mine: !busy, draft: true })).join('')
     + (reds ? `<div class="meld" data-stack="${team}-R" data-n="${reds}" role="img" aria-label="${reds} røde treere">${stackHTML(game.reds[team])}</div>` : '');
-  const min = minimumFor(game.scores[team]);
-  const need = list.length ? '' : `<span class="need">Første udlægning: ${draft.length ? `${sum(draft.flatMap(g => g.cards))} af ${min}` : min} point</span>`;
-  return `<section class="side ${mine ? 'ours' : 'theirs'}"><h2>${teamNames()[team]}${need}</h2><div class="melds">${body}</div></section>`;
+  return `<section class="side ${mine ? 'ours' : 'theirs'}"><h2>${teamNames()[team]}</h2><div class="melds">${body}</div></section>`;
 }
 
 function lastText() {
@@ -291,7 +289,8 @@ function seatHTML(seat) {
 function myPlateHTML() {
   if (game.waiting) return `<div class="plate me" aria-hidden="true"><b>Er du klar?</b><span>${lastText()}</span></div>`;
   const on = game.turn === ME && game.phase !== 'over' && (!busy || game.last?.seat === ME);
-  const todo = game.phase === 'play' ? 'Læg ud eller kassér' : mustTake(game) ? 'Tag bunken' : !game.stock.length ? 'Trækbunken er tom'
+  const todo = ui.draft.length ? `${sum(ui.draft.flatMap(g => g.cards))} af ${minimumFor(game.scores[teamOf(ME)])} point`
+    : game.phase === 'play' ? 'Læg ud eller kassér' : mustTake(game) ? 'Tag bunken' : !game.stock.length ? 'Trækbunken er tom'
     : pileBlocked(game) ? 'Træk fra trækbunken' : 'Træk eller tag bunken';
   return `<div class="plate me${on ? ' on' : ''}" aria-hidden="true"><b>${on ? 'Din tur' : fullName()}</b><span>${on ? todo : `${game.hands[ME].length} kort`}</span></div>`;
 }
@@ -309,7 +308,7 @@ function fitMelds(box) {
     for (let i = 0; i < counts.length; i += perRow) total += w * 1.4 + (Math.max(...counts.slice(i, i + perRow)) - 1) * off + 8;
     return total <= height;
   };
-  while (!fits() && w > 24) {
+  while (!fits() && w > (isBig() ? 34 : 24)) {
     if (off > 4) off--;
     else { w -= 2; off = 5; }
   }
@@ -321,7 +320,7 @@ function handHTML() {
   const cards = handLeft(), css = getComputedStyle(document.documentElement);
   const cw = parseFloat(css.getPropertyValue('--cw')), wide = innerWidth >= 700;
   const width = (app.querySelector('.hand')?.clientWidth || innerWidth - 60);
-  const rows = Math.max(1, Math.min(wide ? 2 : 4, Math.ceil(((cards.length - 1) * (wide ? 38 : 34)) / (width - cw))));
+  const rows = Math.max(1, Math.min(wide ? 2 : 4, Math.ceil(((cards.length - 1) * (isBig() ? (wide ? 48 : 37) : wide ? 38 : 34)) / (width - cw))));
   const per = Math.ceil(cards.length / rows), step = per > 1 ? Math.min(cw + 4, (width - cw) / (per - 1)) : 0;
   let html = '';
   for (let r = 0; r < rows; r++) {
@@ -364,7 +363,8 @@ function render() {
     </main>
     <p class="sr" role="status">${statusText()}. ${lastText()}</p>
     <section class="mine" aria-label="Din hånd">
-      ${ui.error ? `<p class="error" role="alert">${ui.error}</p>` : ''}
+      ${ui.error ? `<p class="error" role="alert">${ui.error}</p>`
+        : game.waiting ? `<p class="error info" role="status">Første udlægning: ${minimumFor(game.scores[teamOf(ME)])} point</p>` : ''}
       <div class="hand"></div>
       <div class="actions">
         ${myPlateHTML()}
@@ -424,11 +424,20 @@ function levelHTML([before, after]) {
   return `<p class="newlevel"><b>${b}</b><span>${b > a ? `Dit niveau er steget fra ${a}` : b < a ? `Dit niveau er faldet fra ${a}` : 'Dit niveau er det samme'}<small>Modstandernes niveau var ${game.difficulty}</small></span></p>`;
 }
 
+function setBig(on) {
+  document.documentElement.classList.toggle('big', on);
+  try { localStorage.setItem('canasta-big', on ? 'on' : 'off'); } catch { /* not remembered */ }
+  if (form) app.querySelector('.size').textContent = sizeText(); // keeps what is typed
+  else if (!busy) render(); // while cards move, the next step draws the table again
+}
+
 const showMenu = () => open(`<h2>Menu</h2><p>Modstandernes niveau er ${game.difficulty} (${bandOf(game.difficulty)}). Spillet gemmes hele tiden, så du kan fortsætte senere.</p>
   <h3>Tempo</h3>
   <div class="buttons tempo">${Object.entries(TEMPO).map(([k, [name]]) => `<button class="btn${k === tempo ? ' main' : ''}" data-tempo="${k}" aria-pressed="${k === tempo}">${name}</button>`).join('')}</div>
   <h3>Animationer</h3>
   <div class="buttons">${[['on', 'Til'], ['off', 'Fra']].map(([k, name]) => `<button class="btn${(k === 'on') === motion ? ' main' : ''}" data-motion="${k}" aria-pressed="${(k === 'on') === motion}">${name}</button>`).join('')}</div>
+  <h3>Tekst og kort</h3>
+  <div class="buttons">${[[false, 'Normal'], [true, 'Stor']].map(([k, name]) => `<button class="btn${k === isBig() ? ' main' : ''}" data-size="${k}" aria-pressed="${k === isBig()}">${name}</button>`).join('')}</div>
   <div class="buttons"><button class="btn main" data-act="close">Spil videre</button><button class="btn" data-act="quit">Til forsiden</button></div>`);
 
 const showRules = () => open(`<h2>Sådan spiller du</h2>
@@ -558,6 +567,7 @@ const ACTIONS = {
   undo: () => { ui.draft = []; ui.error = ''; render(); },
   rules: showRules, menu: showMenu, close: () => dialog.close(),
   next: () => { dialog.close(); play({ type: 'next' }); },
+  size: () => setBig(!isBig()),
   resume: () => { const g = savedGame(); if (g) { run++; busy = false; game = g; ui = fresh(); step(); } },
   new: () => (savedGame() ? open(`<h2>Start et nyt spil?</h2><p>Det spil, du er i gang med, bliver slettet. Det tæller ikke med i dit niveau.</p>
     <div class="buttons"><button class="btn main" data-act="start">Start nyt spil</button><button class="btn" data-act="close">Fortryd</button></div>`) : start()),
@@ -594,6 +604,12 @@ document.addEventListener('click', e => {
     try { localStorage.setItem('canasta-motion', b.dataset.motion); } catch { /* not remembered */ }
     showMenu();
     dialog.querySelector(`[data-motion=${b.dataset.motion}]`).focus();
+    return;
+  }
+  if (b.dataset.size) {
+    setBig(b.dataset.size === 'true');
+    showMenu();
+    dialog.querySelector(`[data-size=${b.dataset.size}]`).focus();
     return;
   }
   if (busy && !['rules', 'menu', 'close', 'quit'].includes(b.dataset.act)) return;

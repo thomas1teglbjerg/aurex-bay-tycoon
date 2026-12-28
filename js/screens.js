@@ -11,6 +11,10 @@ const PASSWORD = 'minlength="8"';
 
 export const LOGO = '<h1 class="logo"><img src="img/logo.webp" width="960" height="603" alt="Kanasta. Til ære for Chr. Søndergaard"></h1>';
 
+// Large text for players with poor eyesight. Kept on the device, since the screens differ.
+export const isBig = () => document.documentElement.classList.contains('big');
+export const sizeText = () => (isBig() ? 'Normal tekst' : 'Større tekst');
+
 export function loginHTML(f) {
   const v = f.values || {};
   const names = field('first', 'Fornavn', 'text', 'given-name', v.first, 'maxlength="40"') + field('last', 'Efternavn', 'text', 'family-name', v.last, 'maxlength="60"');
@@ -30,7 +34,7 @@ export function loginHTML(f) {
       <label class="pick"><input type="checkbox" name="visible" ${v.experience && !v.visible ? '' : 'checked'}><span><b>Andre spillere må møde mig</b><small>De møder en computer med dit fornavn og niveau. Intet andet vises.</small></span></label>
       ${note(f)}${button(f, 'Kom i gang')}<button type="button" class="link" data-act="logout">Log ud</button>`
   };
-  return `<main class="start">${LOGO}<form class="login" data-form="${f.view}">${views[f.view]}</form></main>`;
+  return `<main class="start">${LOGO}<form class="login" data-form="${f.view}">${views[f.view]}</form><button class="link size" data-act="size">${sizeText()}</button></main>`;
 }
 
 export const oddsText = (level, difficulty, players) => {
@@ -58,7 +62,7 @@ export function homeHTML({ player, difficulty, auto, players, saved, offline, ne
     <div class="seg" role="group" aria-label="Antal spillere">${[4, 2].map(n => `<button class="btn${players === n ? ' main' : ''}" data-players="${n}" aria-pressed="${players === n}">${n} spillere<small>${n === 4 ? 'Dig og en makker mod to' : 'Dig mod én'}</small></button>`).join('')}</div>
     <button class="btn ${saved ? 'line' : 'main'} big" data-act="new">${saved ? 'Start et nyt spil' : 'Spil'}</button>
     ${offline ? '<p class="info">Du er ikke på nettet. Dine spil gemmes her og sendes, når du er på igen.</p>' : ''}</div>
-    <footer><button class="link" data-act="stats">Statistik</button><button class="link" data-act="rules">Sådan spiller du</button><button class="link" data-act="logout">Log ud</button></footer></main>`;
+    <footer><button class="link" data-act="stats">Statistik</button><button class="link" data-act="rules">Sådan spiller du</button><button class="link size" data-act="size">${sizeText()}</button><button class="link" data-act="logout">Log ud</button></footer></main>`;
 }
 
 // May other players meet a computer with my name and level?
