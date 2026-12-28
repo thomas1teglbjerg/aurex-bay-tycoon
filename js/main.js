@@ -223,9 +223,13 @@ function discard() {
 
 /* ---------- drawing ---------- */
 
-const face = c => (c >= 104
-  ? '<span class="c">JO</span><span class="m">★</span>'
-  : `<span class="c">${rankOf(c)}</span><span class="s">${SUITS[suitOf(c)]}&#xFE0E;</span><span class="m">${SUITS[suitOf(c)]}&#xFE0E;</span>`);
+// The owner's drawings on aces, face cards and jokers, one for red and one for black.
+const artOf = c => (c >= 104 ? 'JOKER' : 'AJQK'.includes(rankOf(c)) ? rankOf(c) + (isRed(c) ? 1 : 0) : '');
+const face = c => {
+  const art = artOf(c), suit = c >= 104 ? '' : `${SUITS[suitOf(c)]}&#xFE0E;`;
+  return `<span class="c">${c >= 104 ? 'JO' : rankOf(c)}</span>${suit && `<span class="s">${suit}</span>`}${art ? `<span class="art ${art}"></span>` : `<span class="m">${suit}</span>`}`;
+};
+for (const a of ['A0', 'A1', 'J0', 'J1', 'Q0', 'Q1', 'K0', 'K1', 'JOKER']) new Image().src = `img/cards/${a}.webp`; // ready before the first deal
 const cls = c => `card${isRed(c) ? ' red' : ''}${isWild(c) ? ' wild' : ''}`;
 
 // One card face up; the ones under it only show their edge. Wild cards lie at the bottom.

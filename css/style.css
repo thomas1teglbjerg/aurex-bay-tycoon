@@ -121,7 +121,7 @@ h1, h2, p { margin: 0; }
 .side h2 { font-size: 14px; font-weight: 600; color: var(--soft); margin-bottom: 5px; text-align: center; }
 .melds { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 8px 10px; }
 .meld { display: flex; flex-direction: column-reverse; border-radius: var(--r); --r: 5px; }
-.meld .card { width: var(--mw); height: calc(var(--mw) * 1.4); border-color: #17212d73; box-shadow: 0 1px 2px #0006; }
+.meld .card { --ax: calc(var(--mw) * .32 + 2px); --jy: calc(var(--mw) * .32 + 5px); width: var(--mw); height: calc(var(--mw) * 1.4); border-color: #17212d73; box-shadow: 0 1px 2px #0006; }
 .meld .card + .card { margin-bottom: calc(var(--off, 6px) - var(--mw) * 1.4); }
 .meld .card .c { font-size: calc(var(--mw) * .32); top: 3px; left: 3px; }
 .meld .card .s { font-size: calc(var(--mw) * .26); top: calc(var(--mw) * .38 + 2px); left: 3px; }
@@ -147,6 +147,11 @@ h1, h2, p { margin: 0; }
 .card .c { position: absolute; top: 6px; left: 7px; font-size: 27px; font-weight: 800; line-height: 1; letter-spacing: -.05em; }
 .card .s { position: absolute; top: 34px; left: 7px; font-size: 21px; line-height: 1; }
 .card .m { position: absolute; right: 7px; bottom: 5px; font-size: 46px; line-height: 1; }
+/* The drawings fill the card beside the corner (--ax: where it ends); the joker's lies below its JO (--jy). */
+.card { --ax: 29px; --jy: 35px; }
+.art { position: absolute; left: var(--ax); right: 4%; top: 4%; bottom: 4%; background: center / contain no-repeat; pointer-events: none; }
+.art.JOKER { left: 4%; top: var(--jy); }
+.art.A0 { background-image: url(../img/cards/A0.webp); } .art.A1 { background-image: url(../img/cards/A1.webp); } .art.J0 { background-image: url(../img/cards/J0.webp); } .art.J1 { background-image: url(../img/cards/J1.webp); } .art.Q0 { background-image: url(../img/cards/Q0.webp); } .art.Q1 { background-image: url(../img/cards/Q1.webp); } .art.K0 { background-image: url(../img/cards/K0.webp); } .art.K1 { background-image: url(../img/cards/K1.webp); } .art.JOKER { background-image: url(../img/cards/JOKER.webp); }
 .card.wild { background: #f7ebc8; }
 .card.back { background: url(../img/back.jpg) center / 100% 100%; border: 0; }
 
@@ -215,7 +220,7 @@ dialog.win { width: 100vw; height: 100dvh; max-width: none; max-height: none; bo
 /* iPad in Safari with the toolbar, and iPad mini */
 @media (min-width: 700px) and (max-height: 790px) {
   :root { --cw: 78px; --ch: 112px; --mw: 64px; }
-  .card .c { font-size: 24px; } .card .s { top: 30px; } .card .m { font-size: 38px; }
+  .card { --ax: 26px; --jy: 31px; } .card .c { font-size: 24px; } .card .s { top: 30px; } .card .m { font-size: 38px; }
 }
 /* iPad held upright */
 @media (min-width: 700px) and (max-width: 900px) {
@@ -239,7 +244,7 @@ dialog.win { width: 100vw; height: 100dvh; max-width: none; max-height: none; bo
   .middle { grid-template-columns: 1fr 1fr; gap: 4px; }
   .middle::before, .middle::after { display: none; }
   .stack { min-width: 0; } .stack .name { font-size: 10px; } .slot { border-radius: 10px; }
-  .card .c { font-size: 18px; top: 3px; left: 4px; } .card .s { font-size: 15px; top: 21px; left: 4px; } .card .m { font-size: 26px; right: 3px; bottom: 2px; }
+  .card { --ax: 18px; --jy: 22px; } .card .c { font-size: 18px; top: 3px; left: 4px; } .card .s { font-size: 15px; top: 21px; left: 4px; } .card .m { font-size: 26px; right: 3px; bottom: 2px; }
   .mine { flex-direction: column; align-items: stretch; gap: 8px; padding: 0 4px 6px; }
   .plate.me { flex: 0 0 100%; display: flex; justify-content: center; align-items: baseline; gap: 8px; padding: 3px 10px; }
   .actions { flex-direction: row; flex-wrap: wrap; width: auto; padding: 0 20px; } .actions .btn { flex: 1; min-height: 46px; } .btn.ready { font-size: 20px; }
@@ -248,8 +253,9 @@ dialog.win { width: 100vw; height: 100dvh; max-width: none; max-height: none; bo
 
 /* Large text (html.big): bigger letters and cards. In landscape the two piles move to the right, so that the melds get the height. */
 .big { --soft: #fff; --line: #e0c37acc; --muted: #3c433e; --cw: 100px; --ch: 140px; --mw: 86px; --seat: 128px; --spread: 180px; }
+.big .card { --ax: 37px; --jy: 43px; } .big .slot .card { --ax: 47px; --jy: 57px; } .big .meld .card { --ax: calc(var(--mw) * .42 + 3px); --jy: calc(var(--mw) * .47 + 4px); }
 .big .card .c { font-size: 37px; top: 5px; left: 6px; letter-spacing: -.05em; } .big .card .s { font-size: 31px; top: 41px; left: 7px; } .big .card .m { display: none; }
-.big .slot .card .c { font-size: 52px; } .big .slot .card .s { font-size: 48px; top: 56px; }
+.big .slot .card .c { font-size: 52px; } .big .slot .card .s { font-size: 48px; top: 56px; } .big .slot .card:has(.art) .s { font-size: 38px; }
 .big .meld .card .c { font-size: calc(var(--mw) * .47); top: 3px; left: 5px; } .big .meld .card .s { font-size: calc(var(--mw) * .4); top: calc(var(--mw) * .47 + 5px); left: 6px; }
 .big .row { margin-bottom: calc(var(--ch) * -.39); } .big .row:last-child { margin-bottom: 0; }
 .big .row .card.sel { box-shadow: 0 0 0 5px var(--sun); } .big .row .card.new { border-top-width: 7px; }
@@ -279,8 +285,9 @@ dialog.win { width: 100vw; height: 100dvh; max-width: none; max-height: none; bo
 @media (min-width: 900px) and (max-height: 790px) and (orientation: landscape) {
   .big { --cw: 86px; --ch: 118px; --mw: 74px; --spread: 120px; }
   .big .score span { max-width: 150px; }
+  .big .card { --ax: 34px; --jy: 40px; } .big .slot .card { --ax: 40px; --jy: 49px; }
   .big .card .c { font-size: 35px; top: 4px; } .big .card .s { font-size: 27px; top: 38px; }
-  .big .slot .card .c { font-size: 44px; } .big .slot .card .s { font-size: 40px; top: 49px; }
+  .big .slot .card .c { font-size: 44px; } .big .slot .card .s { font-size: 40px; top: 49px; } .big .slot .card:has(.art) .s { font-size: 32px; }
   .big .stack .name, .big .stack small { font-size: 17px; margin: 0; line-height: 1.1; } .big .slot { height: calc(var(--ch) + 8px); } .big .icon { width: 52px; height: 52px; }
   .big .actions { gap: 6px; } .big .btn { min-height: 52px; } .big .btn.ready { min-height: 84px; }
   .big .setup { gap: 2px; padding: 8px 20px; } .big .setup input { height: 40px; } .big .home .btn.big { min-height: 54px; font-size: 25px; } .big .seg .btn { font-size: 21px; } .big .seg small { font-size: 17px; } .big .setup .btn.line { min-height: 44px; }
@@ -292,8 +299,9 @@ dialog.win { width: 100vw; height: 100dvh; max-width: none; max-height: none; bo
 }
 @media (max-width: 699px) {
   .big { --cw: 60px; --ch: 84px; --mw: 52px; --seat: 40px; --spread: 100px; }
+  .big .card { --ax: 25px; --jy: 30px; } .big .slot .card { --ax: 30px; --jy: 37px; }
   .big .card .c { font-size: 27px; top: 2px; left: 4px; } .big .card .s { font-size: 21px; top: 28px; left: 5px; }
-  .big .slot .card .c { font-size: 34px; } .big .slot .card .s { font-size: 30px; top: 36px; }
+  .big .slot .card .c { font-size: 34px; } .big .slot .card .s { font-size: 30px; top: 36px; } .big .slot .card:has(.art) .s { font-size: 24px; }
   .big .score span { font-size: 16px; max-width: 102px; } .big .score b { font-size: 26px; } .big .scores { gap: 12px; padding-left: 22px; }
   .big .tools .icon { width: 48px; height: 48px; } .big .icon svg { width: 32px; height: 32px; }
   .big .plate b, .big .plate span { font-size: 18px; } .big .seat:not(.top) .plate { padding: 8px 3px; } .big .seat:not(.top) .plate b { max-width: none; font-size: 17px; max-height: 110px; }
