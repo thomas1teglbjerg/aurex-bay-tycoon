@@ -23,7 +23,8 @@ A web app for classic Canasta against the computer: 4 players in partnerships or
 - Every round waits (`game.waiting`) until the player presses Klar, and everyone's first turn in a round is played slower than the chosen tempo (`FIRST` in main.js); both are the owner's wish.
 - Winning the whole game shows `showWin()`: a full-screen celebration (`js/party.js`: the cup and the confetti on a canvas), with the points one tap away. With animations off it stands still. Losing shows the ordinary result.
 - Keep the card faces as they are (owner's decision): A K Q J, JO, same sizes.
-- The app is called Kanasta, as in the owner's logo (`img/logo.webp`, cut free of its background; login and front page). In the game and the rules it is still a "canasta".
+- On iPad the front page fills the frame (owner's wish: not everything centred): logo and level to the left, the new game to the right, a small menu (Statistik, Sådan spiller du, Log ud) at the bottom. No greeting.
+- The app is called Kanasta, as in the owner's logo (`img/logo.webp`, cut free of its background; login and front page). The home screen icon is the owner's four suits (`img/kanasta-*.png`); give the files a new name if it changes, since iPads keep old icons. In the game and the rules it is still a "canasta".
 - Card backs are the owner's artwork: `img/back.jpg`, `back-small.jpg` (other players' hands) and `back-side.jpg` (rotated, for left and right).
 - The players are mainly older people: large, plain card faces and easy reading come before decoration.
 - Cards are numbers 0–107 (two decks, then four jokers).

@@ -41,14 +41,13 @@ export const oddsText = (level, difficulty, players) => {
 export function homeHTML({ player, difficulty, auto, players, saved, offline, news }) {
   const level = Math.round(player.level);
   return `<main class="start home">
-    <div class="col">${LOGO}<p class="hello">Hej ${esc(player.first_name)}</p>
-    <section class="mylevel"><b>${level}</b><div><h2>Dit niveau</h2><p>${bandOf(level)}, på en skala fra 1 til 100</p></div>
-      <button class="btn line" data-act="stats">Statistik</button></section>
-    ${saved ? '<button class="btn main big" data-act="resume">Fortsæt spillet</button>' : ''}
+    <div class="col">${LOGO}
+    <section class="mylevel"><b>${level}</b><div><h2>Dit niveau</h2><p>${bandOf(level)}, på en skala fra&nbsp;1&nbsp;til&nbsp;100</p></div></section>
     ${news ? '<div class="news"><p><strong>Nyt:</strong> Nu kan I møde hinanden. Andre spillere kan møde en computer med dit fornavn og niveau. Du kan slå det fra nederst i Statistik.</p><button class="btn" data-act="news">OK</button></div>' : ''}</div>
     <div class="col">
+    ${saved ? '<button class="btn main big" data-act="resume">Fortsæt spillet</button>' : ''}
     <section class="setup">
-      <h2 id="how">Hvor svære skal modstanderne være?</h2>
+      <h2 id="how">Hvor svære modstandere?</h2>
       <div class="dial"><button class="btn" data-level="-1" aria-label="Lettere">−</button>
         <output for="level"><b>${difficulty}</b><span>${bandOf(difficulty)}</span></output>
         <button class="btn" data-level="1" aria-label="Sværere">+</button></div>
@@ -59,7 +58,7 @@ export function homeHTML({ player, difficulty, auto, players, saved, offline, ne
     <div class="seg" role="group" aria-label="Antal spillere">${[4, 2].map(n => `<button class="btn${players === n ? ' main' : ''}" data-players="${n}" aria-pressed="${players === n}">${n} spillere<small>${n === 4 ? 'Dig og en makker mod to' : 'Dig mod én'}</small></button>`).join('')}</div>
     <button class="btn ${saved ? 'line' : 'main'} big" data-act="new">${saved ? 'Start et nyt spil' : 'Spil'}</button>
     ${offline ? '<p class="info">Du er ikke på nettet. Dine spil gemmes her og sendes, når du er på igen.</p>' : ''}</div>
-    <footer><button class="link" data-act="rules">Sådan spiller du</button><button class="link" data-act="logout">Log ud</button></footer></main>`;
+    <footer><button class="link" data-act="stats">Statistik</button><button class="link" data-act="rules">Sådan spiller du</button><button class="link" data-act="logout">Log ud</button></footer></main>`;
 }
 
 // May other players meet a computer with my name and level?
