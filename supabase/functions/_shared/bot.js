@@ -75,6 +75,10 @@ export function closingSpot(v, team) {
   return left <= 1 && wild - pairs <= room ? spots[0][0] : null;
 }
 
+// With 2 players and Danish rules a hand grows slowly, and the pile takes a pair from it. A player who lays everything
+// down is left without the cards for two canastas, so this many stay until the stock runs low.
+const HOLD = 10;
+
 function meldMove(v, team) {
   if (firstLap(v)) return null;
   if (!hasOpened(v, team)) {
@@ -87,8 +91,10 @@ function meldMove(v, team) {
   const melds = v.melds[team], need = canastasNeeded(v), keep = rulesOf(v).danish ? 1 : 0; // the card to close with
   const ready = canastasOf(v, team) >= need;
   const room = v.hand.length - (ready ? keep : 2); // cards that may leave the hand
+  const spares = !ready && v.players === 2 && rulesOf(v).danish && v.stockCount > HOLD ? v.hand.length - HOLD : room;
   for (const [rank, cards] of Object.entries(byRank(v.hand))) {
-    const n = Math.min(cards.length, room, v.hand.filter(c => !isWild(c)).length - keep);
+    const had = melds[rank]?.length || 0, finishes = had < 7 && had + cards.length >= 7;
+    const n = Math.min(cards.length, finishes ? room : spares, v.hand.filter(c => !isWild(c)).length - keep);
     if (n > 0 && (melds[rank] || n >= 3)) return { type: 'meld', groups: [{ rank, cards: cards.slice(0, n) }] };
   }
   const wild = v.hand.filter(isWild).sort((a, b) => pointsOf(a) - pointsOf(b));

@@ -8,8 +8,8 @@ import { searchMove } from './search.js';
 // Play below 0: how often it overlooks the good move. 0: plays by fixed rules. Above 0: deals imagined per move.
 // Ratings are Elo points: 400 more means winning 10 times as often as losing.
 const STEPS = [
-  [1, -0.55, -416, -718, -690, -1171], [34, -0.35, -93, -345, -325, -588], [48, -0.18, -25, -158, -138, -241], [55, 0, 0, 0, 0, 0],
-  [82, 150, 490, 50, 89, 75], [94, 400, 600, 190, 330, 222], [100, 1500, 680, 250, 460, 322]
+  [1, -0.55, -416, -718, -332, -577], [34, -0.35, -93, -345, -179, -247], [48, -0.18, -25, -158, -82, -96], [55, 0, 0, 0, 0, 0],
+  [82, 150, 490, 50, 338, 248], [94, 400, 600, 190, 493, 333], [100, 1500, 680, 250, 543, 423]
 ];
 // The two steps around a level, and how far between them it is.
 function around(level) {

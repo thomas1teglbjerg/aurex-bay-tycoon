@@ -458,7 +458,7 @@ const showRules = () => {
   <p><strong>${dk ? 'Danske' : 'Amerikanske'} regler.</strong> ${game ? 'Et spil beholder de regler, det er startet med.' : 'Du kan skifte under Profil, før du starter et spil.'}</p>
   <p>Læg kort af samme værdi ud på bordet. Syv eller flere er en canasta. Den første side med 5.000 point vinder.</p>
   <h3>Din tur</h3>
-  <ul><li>${dk ? 'Træk to kort fra trækbunken' : 'Træk fra trækbunken: ét kort med 4 spillere, to med 2 spillere'}. Eller tag hele kasseringsbunken.</li>
+  <ul><li>${dk ? 'Træk ét kort fra trækbunken' : 'Træk fra trækbunken: ét kort med 4 spillere, to med 2 spillere'}. Eller tag hele kasseringsbunken.</li>
   <li>Læg ud, hvis du vil. Vælg kort, og tryk Læg ud, eller tryk på en af jeres udlægninger for at lægge til.</li>
   <li>Vælg ét kort, og tryk Kassér.${dk ? ' Jokere og toere må ikke kasseres.' : ''}</li>${dk ? '<li>I første omgang må ingen lægge ud eller tage bunken.</li>' : ''}</ul>
   <h3>Udlægninger</h3>

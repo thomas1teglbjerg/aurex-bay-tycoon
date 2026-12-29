@@ -9,7 +9,7 @@ const note = f => (f.error ? `<p class="problem" role="alert">${esc(f.error)}</p
 const button = (f, text) => `<button class="btn main" ${f.wait ? 'disabled' : ''}>${f.wait ? 'Vent …' : text}</button>`;
 const PASSWORD = 'minlength="8"';
 
-export const RULE_SETS = [['dk', 'Danske regler', '13 kort, træk 2, luk med 2 canastaer'], ['us', 'Amerikanske regler', '11 kort, træk 1, luk med 1 canasta']];
+export const RULE_SETS = [['dk', 'Danske regler', '13 kort, træk 1, luk med 2 canastaer'], ['us', 'Amerikanske regler', '11 kort, træk 1, luk med 1 canasta']];
 
 export const LOGO = '<h1 class="logo"><img src="img/logo.webp" width="960" height="603" alt="Kanasta. Til ære for Chr. Søndergaard"></h1>';
 

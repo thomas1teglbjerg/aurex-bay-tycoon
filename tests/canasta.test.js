@@ -181,13 +181,13 @@ test('bots only put a wild card on a finished canasta to close the round', () =>
 
 const danish = (over = {}) => table({ rules: 'dk', turnNo: 8, ...over });
 
-test('Danish: 13 cards, draw two, and nobody melds or takes the pile in the first lap', () => {
+test('Danish: 13 cards, draw one, and nobody melds or takes the pile in the first lap', () => {
   let s = E.newGame(4, seeded(3), 'dk');
   assert.ok(s.hands.every(h => h.length === 13));
   for (let i = 0; i < 4; i++) {
     assert.match(E.pileBlocked(s), /første omgang/);
     s = E.apply(s, s.turn, { type: 'draw' });
-    assert.equal(s.hands[s.turn].length, 15);
+    assert.equal(s.hands[s.turn].length, 14);
     assert.throws(() => E.apply(s, s.turn, { type: 'meld', groups: [] }), /første omgang/);
     s = E.apply(s, s.turn, { type: 'discard', card: s.hands[s.turn].find(x => !E.isWild(x)) });
   }

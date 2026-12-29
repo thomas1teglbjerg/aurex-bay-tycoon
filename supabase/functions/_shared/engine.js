@@ -14,7 +14,7 @@ export const RULES = {
 // nobody melds or takes the pile in the first lap, and the round is closed with a card on the pile.
 const DANISH = {
   ...RULES, danish: true,
-  DEAL: { 2: 15, 4: 13 }, DRAW: { 2: 2, 4: 2 }, CANASTAS_TO_GO_OUT: { 2: 2, 4: 2 }, maxWild: natural => natural - 1
+  DEAL: { 2: 15, 4: 13 }, DRAW: { 2: 1, 4: 1 }, CANASTAS_TO_GO_OUT: { 2: 2, 4: 2 }, maxWild: natural => natural - 1
 };
 export const rulesOf = s => (s.rules === 'dk' ? DANISH : RULES);
 export const firstLap = s => s.rules === 'dk' && s.turnNo < s.players;
