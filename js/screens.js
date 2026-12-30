@@ -35,7 +35,7 @@ export function loginHTML(f) {
       ${f.names ? `<div class="two">${names}</div>` : ''}
       <div class="levels">${EXPERIENCE.map(([id, , name, text]) => `<label class="pick"><input type="radio" name="experience" value="${id}" ${v.experience === id ? 'checked' : ''} required><span><b>${name}</b><small>${text}</small></span></label>`).join('')}</div>
       <h2>Hvilke regler vil du spille efter?</h2><p>Du kan altid skifte under Profil.</p>
-      <div class="levels">${RULE_SETS.map(([id, name, text]) => `<label class="pick"><input type="radio" name="rules" value="${id}" ${v.rules === id ? 'checked' : ''} required><span><b>${name}</b><small>${text}</small></span></label>`).join('')}</div>
+      <div class="levels">${RULE_SETS.map(([id, name, text]) => `<label class="pick"><input type="radio" name="rules" value="${id}" ${(v.rules || 'cs') === id ? 'checked' : ''} required><span><b>${name}</b><small>${text}</small></span></label>`).join('')}</div>
       <p>${MEET}</p>
       ${note(f)}${button(f, 'Kom i gang')}<button type="button" class="link" data-act="logout">Log ud</button>`
   };
