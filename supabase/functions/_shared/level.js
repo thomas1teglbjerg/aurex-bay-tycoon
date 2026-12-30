@@ -4,12 +4,12 @@
 import { ruleMove, carelessMove } from './bot.js';
 import { searchMove } from './search.js';
 
-// [level, play, rating with 2 players, rating with 4 players, and the same two under Danish rules].
+// [level, play, rating with 2 players, rating with 4 players, and the same two under Danish and Søndergaard rules].
 // Play below 0: how often it overlooks the good move. 0: plays by fixed rules. Above 0: deals imagined per move.
 // Ratings are Elo points: 400 more means winning 10 times as often as losing.
 const STEPS = [
-  [1, -0.55, -416, -718, -332, -577], [34, -0.35, -93, -345, -179, -247], [48, -0.18, -25, -158, -82, -96], [55, 0, 0, 0, 0, 0],
-  [82, 150, 490, 50, 338, 248], [94, 400, 600, 190, 493, 333], [100, 1500, 680, 250, 543, 423]
+  [1, -0.55, -416, -718, -690, -1171, -400, -794], [34, -0.35, -93, -345, -325, -588, -207, -409], [48, -0.18, -25, -158, -138, -241, -99, -166], [55, 0, 0, 0, 0, 0, 0, 0],
+  [82, 150, 490, 50, 89, 75, 597, 23], [94, 400, 600, 190, 330, 222, 660, 199], [100, 1500, 680, 250, 460, 322, 720, 279]
 ];
 // The two steps around a level, and how far between them it is.
 function around(level) {
@@ -17,7 +17,7 @@ function around(level) {
   return [a, b, (level - a[0]) / (b[0] - a[0])];
 }
 function rating(level, players, rules) {
-  const [a, b, t] = around(level), k = (players === 2 ? 2 : 3) + (rules === 'dk' ? 2 : 0);
+  const [a, b, t] = around(level), k = (players === 2 ? 2 : 3) + ({ dk: 2, cs: 4 }[rules] || 0);
   return a[k] + (b[k] - a[k]) * t;
 }
 

@@ -88,7 +88,7 @@ function candidates(v) {
   const seen = new Set();
   for (const c of v.hand) {
     const r = isBlack3(c) ? 'black' : rankOf(c);
-    if (rulesOf(v).danish && isWild(c) && !v.hand.every(isWild)) continue;
+    if (rulesOf(v).keepWild && isWild(c) && !v.hand.every(isWild)) continue;
     if (!seen.has(r)) { seen.add(r); list.push({ type: 'discard', card: c }); }
   }
   return list;

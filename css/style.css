@@ -312,6 +312,9 @@ dialog.win { width: 100vw; height: 100dvh; max-width: none; max-height: none; bo
   .big .seg .btn { font-size: 21px; } .big .seg small { font-size: 17px; } .big .home footer { gap: 0 22px; }
 }
 
+/* Three sets of rules, one below the other: the names are long */
+dialog .buttons.rules { flex-direction: column; } dialog .buttons.rules .btn { width: 100%; flex: none; }
+
 /* The points for the first meld, while a round waits for Klar */
 .error.info { left: 56px; transform: none; bottom: calc(100% + 8px); padding: 7px 14px; background: var(--deep); color: #fff; border: 1px solid var(--line); }
 @media (max-width: 1100px) { .big .error.info { font-size: 19px; padding: 7px 10px; } }

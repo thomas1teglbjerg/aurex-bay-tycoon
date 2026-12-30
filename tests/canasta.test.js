@@ -181,13 +181,13 @@ test('bots only put a wild card on a finished canasta to close the round', () =>
 
 const danish = (over = {}) => table({ rules: 'dk', turnNo: 8, ...over });
 
-test('Danish: 13 cards, draw one, and nobody melds or takes the pile in the first lap', () => {
+test('Danish: 13 cards, draw two, and nobody melds or takes the pile in the first lap', () => {
   let s = E.newGame(4, seeded(3), 'dk');
   assert.ok(s.hands.every(h => h.length === 13));
   for (let i = 0; i < 4; i++) {
     assert.match(E.pileBlocked(s), /første omgang/);
     s = E.apply(s, s.turn, { type: 'draw' });
-    assert.equal(s.hands[s.turn].length, 14);
+    assert.equal(s.hands[s.turn].length, 15);
     assert.throws(() => E.apply(s, s.turn, { type: 'meld', groups: [] }), /første omgang/);
     s = E.apply(s, s.turn, { type: 'discard', card: s.hands[s.turn].find(x => !E.isWild(x)) });
   }
@@ -232,6 +232,71 @@ test('Danish: computer players only make legal moves, and every game ends', () =
   for (const n of [2, 4]) for (let i = 0; i < 40; i++) {
     let s = E.newGame(n, seeded(i), 'dk'), moves = 0;
     while (s.winner === null && moves++ < 5000) s = s.phase === 'over' ? E.apply(s, 0, { type: 'next' }) : E.apply(s, s.turn, ruleMove(E.viewFor(s, s.turn)));
+    assert.notEqual(s.winner, null);
+  }
+});
+
+/* ---------- Søndergaard rules ---------- */
+
+const soendergaard = (over = {}) => table({ rules: 'cs', turnNo: 8, ...over });
+
+test('Søndergaard: 13 cards, draw one, nothing in the first lap, more natural cards than wild ones', () => {
+  let s = E.newGame(4, seeded(3), 'cs');
+  assert.ok(s.hands.every(h => h.length === 13));
+  assert.match(E.pileBlocked(s), /første omgang/);
+  s = E.apply(s, s.turn, { type: 'draw' });
+  assert.equal(s.hands[s.turn].length, 14);
+  assert.throws(() => E.apply(s, s.turn, { type: 'meld', groups: [] }), /første omgang/);
+  const h = soendergaard({ melds: [{ 9: many('9', 3) }, {}], hands: hand([...many('2', 3), c('6'), c('7')]) });
+  assert.throws(() => E.apply(h, 0, { type: 'meld', groups: [{ rank: '9', cards: many('2', 3) }] }), /flere ægte/);
+});
+
+test('Søndergaard: a discarded wild card blocks the pile, and then freezes it', () => {
+  const s = E.apply(soendergaard({ melds: [{}, { 9: many('9', 3) }], hands: hand([c('2'), c('6'), c('7')], [c('9', 4), c('K'), c('5')]) }), 0, { type: 'discard', card: c('2') });
+  assert.match(E.pileBlocked(s), /spærrer/);
+  const later = { ...s, pile: [c('2'), c('9', 3)] };
+  assert.throws(() => E.apply(later, 1, { type: 'take', cards: [] }), /frossen/);
+  assert.throws(() => E.apply(later, 1, { type: 'take', cards: [c('9', 4)] }), /frossen/);
+});
+
+test('Søndergaard: the pile goes on a meld, but on a canasta only with a pair from the hand', () => {
+  const at = (n, h, cards) => () => E.apply(soendergaard({ phase: 'draw', melds: [{ 9: many('9', n) }, {}], pile: [c('5'), c('6'), c('9', 7)], hands: hand(h) }), 0, { type: 'take', cards });
+  assert.doesNotThrow(at(3, [c('K'), c('Q')], []), 'the meld is enough');
+  assert.throws(at(7, [c('K'), c('Q')], []), /canasta i 9'ere/);
+  const K = (h, cards) => () => E.apply(soendergaard({ phase: 'draw', melds: [{ 9: many('9', 7), 8: many('8', 3) }, {}], pile: [c('5'), c('K', 7)], hands: hand(h) }), 0, { type: 'take', cards });
+  assert.doesNotThrow(K([c('K'), c('2'), c('Q'), c('J')], [c('K'), c('2')]), 'one natural and a wild card, as in the American rules');
+  const pair = soendergaard({ phase: 'draw', melds: [{ K: many('K', 7).slice(0, 7).filter(x => x !== c('K', 5) && x !== c('K', 6)).concat(c('2'), c('2', 1)) }, {}], pile: [c('5'), c('K', 7)], hands: hand([c('K', 5), c('K', 6), c('Q'), c('J')]) });
+  assert.equal(pair.melds[0].K.length, 7);
+  assert.throws(() => E.apply(pair, 0, { type: 'take', cards: [c('K', 5)] }), /to ægte/);
+  assert.doesNotThrow(() => E.apply(pair, 0, { type: 'take', cards: [c('K', 5), c('K', 6)] }));
+});
+
+test('Søndergaard: one canasta and a last card on the pile close the round; before that a card must stay', () => {
+  const lay = { type: 'meld', groups: [{ rank: '9', cards: [c('9', 6)] }] };
+  const s = soendergaard({ melds: [{ 9: many('9', 6) }, {}], hands: hand([c('9', 6), c('2')]) });
+  const closed = E.apply(E.apply(s, 0, lay), 0, { type: 'discard', card: c('2') });
+  assert.equal(closed.phase, 'over');
+  assert.equal(closed.result.teams[0].out, 100);
+  assert.throws(() => E.apply({ ...s, hands: hand([c('9', 6)]) }, 0, lay), /lukke med/);
+  assert.throws(() => E.apply({ ...s, melds: [{ 9: many('9', 3) }, {}] }, 0, lay), /mindst 2 kort, indtil I har en canasta/);
+  assert.throws(() => E.apply({ ...s, melds: [{ 9: many('9', 3) }, {}], hands: hand([c('6')]) }, 0, { type: 'discard', card: c('6') }), /ikke lukke/);
+});
+
+test('Søndergaard: a side without a canasta counts everything as minus', () => {
+  const reds = [[c('3', 1)], [c('3', 2)]];
+  assert.ok(reds.flat().every(E.isRed3));
+  const end = E.apply(soendergaard({ phase: 'draw', stock: [], pile: [c('4')], reds, melds: [{ 9: many('9', 3) }, { 8: many('8', 7) }], hands: hand([c('K')], [c('Q')]) }), 0, { type: 'draw' });
+  const [us, them] = end.result.teams;
+  assert.deepEqual([us.cards, us.reds, us.canastas], [-30, -100, 0]);
+  assert.equal(us.total, -130 + us.hand);
+  assert.ok(us.hand <= -10);
+  assert.deepEqual([them.cards, them.reds, them.canastas], [70, 100, 500]);
+});
+
+test('Søndergaard: computer players only make legal moves, and every game ends', () => {
+  for (const n of [2, 4]) for (let i = 0; i < 40; i++) {
+    let s = E.newGame(n, seeded(i), 'cs'), moves = 0;
+    while (s.winner === null && moves++ < 8000) s = s.phase === 'over' ? E.apply(s, 0, { type: 'next' }) : E.apply(s, s.turn, ruleMove(E.viewFor(s, s.turn)));
     assert.notEqual(s.winner, null);
   }
 });

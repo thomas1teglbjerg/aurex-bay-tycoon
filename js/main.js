@@ -6,7 +6,7 @@ import { safeMove } from '../supabase/functions/_shared/bot.js';
 import { chooseMove, nextLevel, bandOf, EXPERIENCE } from '../supabase/functions/_shared/level.js';
 import * as account from './account.js';
 import { CUP, confetti } from './party.js';
-import { isBig, sizeText, esc, LOGO, loginHTML, homeHTML, statsHTML, oddsText } from './screens.js';
+import { isBig, sizeText, esc, LOGO, loginHTML, homeHTML, statsHTML, oddsText, rulesName } from './screens.js';
 import { snapshot, animate, clear, CLOSE_TURN } from './anim.js';
 
 const ME = 0, PAUSE = 800; // ms before a computer player's next move
@@ -345,7 +345,7 @@ function render() {
   }
   const turn = myTurn(), draw = turn && game.phase === 'draw', playing = turn && game.phase === 'play';
   const closed = closedByDiscard(game), top = game.pile.at(closed ? -2 : -1), canTake = draw && !pileBlocked(game);
-  const frozen = !closed && game.pile.length > 0 && !rulesOf(game).danish && isFrozen(game.pile);
+  const frozen = !closed && game.pile.length > 0 && !rulesOf(game).keepWild && isFrozen(game.pile);
   app.innerHTML = `
     <header class="scores">${[0, 1].map(t => `<div class="score"><span>${teamNames()[t]}</span><b>${num(game.scores[t])}</b></div>`).join('')}</header>
     <nav class="tools">
@@ -443,7 +443,7 @@ function setBig(on) {
   else if (!busy) render(); // while cards move, the next step draws the table again
 }
 
-const showMenu = () => open(`<h2>Menu</h2><p>Modstandernes niveau er ${game.difficulty} (${bandOf(game.difficulty)}), og I spiller efter ${rulesOf(game).danish ? 'danske' : 'amerikanske'} regler. Spillet gemmes hele tiden, så du kan fortsætte senere.</p>
+const showMenu = () => open(`<h2>Menu</h2><p>Modstandernes niveau er ${game.difficulty} (${bandOf(game.difficulty)}), og I spiller efter ${rulesName(game.rules).replace(/^[DA]/, l => l.toLowerCase())}. Spillet gemmes hele tiden, så du kan fortsætte senere.</p>
   <h3>Tempo</h3>
   <div class="buttons tempo">${Object.entries(TEMPO).map(([k, [name]]) => `<button class="btn${k === tempo ? ' main' : ''}" data-tempo="${k}" aria-pressed="${k === tempo}">${name}</button>`).join('')}</div>
   <h3>Animationer</h3>
@@ -453,35 +453,36 @@ const showMenu = () => open(`<h2>Menu</h2><p>Modstandernes niveau er ${game.diff
   <div class="buttons"><button class="btn main" data-act="close">Spil videre</button><button class="btn" data-act="quit">Til forsiden</button></div>`);
 
 const showRules = () => {
-  const dk = rulesOf(game || player).danish, li = list => list.map(t => `<li>${t}</li>`).join('');
+  const id = (game || player).rules || 'us', dk = id === 'dk', us = id === 'us', cs = id === 'cs', li = (...list) => list.filter(Boolean).map(t => `<li>${t}</li>`).join('');
   open(`<h2>Sådan spiller du</h2>
-  <p><strong>${dk ? 'Danske' : 'Amerikanske'} regler.</strong> ${game ? 'Et spil beholder de regler, det er startet med.' : 'Du kan skifte under Profil, før du starter et spil.'}</p>
+  <p><strong>${rulesName(id)}.</strong> ${cs ? 'Danske og amerikanske regler, tilpasset af Christian Søndergaard. ' : ''}${game ? 'Et spil beholder de regler, det er startet med.' : 'Du kan skifte under Profil, før du starter et spil.'}</p>
   <p>Læg kort af samme værdi ud på bordet. Syv eller flere er en canasta. Den første side med 5.000 point vinder.</p>
   <h3>Din tur</h3>
-  <ul><li>${dk ? 'Træk ét kort fra trækbunken' : 'Træk fra trækbunken: ét kort med 4 spillere, to med 2 spillere'}. Eller tag hele kasseringsbunken.</li>
-  <li>Læg ud, hvis du vil. Vælg kort, og tryk Læg ud, eller tryk på en af jeres udlægninger for at lægge til.</li>
-  <li>Vælg ét kort, og tryk Kassér.${dk ? ' Jokere og toere må ikke kasseres.' : ''}</li>${dk ? '<li>I første omgang må ingen lægge ud eller tage bunken.</li>' : ''}</ul>
+  <ul>${li(`${dk ? 'Træk to kort fra trækbunken' : cs ? 'Træk ét kort fra trækbunken' : 'Træk fra trækbunken: ét kort med 4 spillere, to med 2 spillere'}. Eller tag hele kasseringsbunken.`,
+    'Læg ud, hvis du vil. Vælg kort, og tryk Læg ud, eller tryk på en af jeres udlægninger for at lægge til.',
+    `Vælg ét kort, og tryk Kassér.${dk ? ' Jokere og toere må ikke kasseres.' : ''}`,
+    !us && 'I første omgang må ingen lægge ud eller tage bunken.')}</ul>
   <h3>Udlægninger</h3>
-  <ul><li>Mindst 3 kort af samme værdi, heraf mindst 2 ægte. Jokere og toere kan erstatte andre kort, ${dk ? 'men der skal altid være flest ægte kort' : 'højst 3 i hver udlægning'}.</li>
-  <li>Jeres første udlægning i en runde skal give 50 point. Den skal give 90, når I har 1.500 point, 120 fra 3.000 og 15, hvis I er under nul. Flere udlægninger kan tælles sammen.</li>
-  ${dk ? '' : '<li>Kan du lægge hele hånden på én gang med det antal canastaer, der kræves, behøver du ikke nå det antal point, hvis du har trukket fra trækbunken.</li>'}</ul>
+  <ul>${li(`Mindst 3 kort af samme værdi, heraf mindst 2 ægte. Jokere og toere kan erstatte andre kort, ${us ? 'højst 3 i hver udlægning' : 'men der skal altid være flest ægte kort'}.`,
+    'Jeres første udlægning i en runde skal give 50 point. Den skal give 90, når I har 1.500 point, 120 fra 3.000 og 15, hvis I er under nul. Flere udlægninger kan tælles sammen.',
+    us && 'Kan du lægge hele hånden på én gang med det antal canastaer, der kræves, behøver du ikke nå det antal point, hvis du har trukket fra trækbunken.')}</ul>
   <h3>Tag kasseringsbunken</h3>
-  <ul><li>Det øverste kort skal lægges ud med det samme: med to ægte kort af samme værdi fra din hånd${dk ? ', også når I allerede har en udlægning af den' : ', med ét ægte kort og en joker eller toer, eller på en udlægning, I allerede har'}.</li>
-  <li>Er det jeres første udlægning, så vælg alle de kort, du vil lægge ud, også jokere og toere, og tryk på bunken. Det øverste kort tæller med i pointene, men ikke resten af bunken.</li>
-  ${li(dk ? ['En sort treer øverst spærrer bunken for den næste spiller.', 'Når trækbunken er tom, og du ikke tager bunken, slutter runden.'] : [
-    'Bunken er frossen, når der ligger en joker, en toer eller en rød treer i den. Så kræver det to ægte kort. Det samme gælder, indtil I har lagt ud.',
-    'En sort treer, en joker eller en toer øverst spærrer bunken for den næste spiller.',
-    'Har du kun ét kort på hånden, må du ikke tage en bunke på ét kort.',
-    'Når trækbunken er tom, skal du tage bunken, hvis det øverste kort passer til en af jeres udlægninger, og bunken ikke er frossen. Ellers slutter runden.'])}</ul>
+  <ul>${li(`Det øverste kort skal lægges ud med det samme: med to ægte kort af samme værdi fra din hånd${dk ? ', også når I allerede har en udlægning af den' : ', med ét ægte kort og en joker eller toer, eller på en udlægning, I allerede har'}.`,
+    cs && 'Har I canasta i den værdi, skal du have to ægte kort på hånden.',
+    'Er det jeres første udlægning, så vælg alle de kort, du vil lægge ud, også jokere og toere, og tryk på bunken. Det øverste kort tæller med i pointene, men ikke resten af bunken.',
+    !dk && 'Bunken er frossen, når der ligger en joker, en toer eller en rød treer i den. Så kræver det to ægte kort. Det samme gælder, indtil I har lagt ud.',
+    dk ? 'En sort treer øverst spærrer bunken for den næste spiller.' : 'En sort treer, en joker eller en toer øverst spærrer bunken for den næste spiller.',
+    !dk && 'Har du kun ét kort på hånden, må du ikke tage en bunke på ét kort.',
+    us ? 'Når trækbunken er tom, skal du tage bunken, hvis det øverste kort passer til en af jeres udlægninger, og bunken ikke er frossen. Ellers slutter runden.' : 'Når trækbunken er tom, og du ikke tager bunken, slutter runden.')}</ul>
   <h3>Treere</h3>
-  <ul><li>Røde treere lægges ned af sig selv, og du får et nyt kort. De giver 100 point hver eller 800 for alle fire, men trækkes fra, hvis I ikke har lagt ud.</li>
-  <li>Sorte treere kan kun lægges ud, når du lukker spillet.</li></ul>
+  <ul>${li(`Røde treere lægges ned af sig selv, og du får et nyt kort. De giver 100 point hver eller 800 for alle fire, men trækkes fra, hvis I ikke har ${cs ? 'en canasta' : 'lagt ud'}.`, 'Sorte treere kan kun lægges ud, når du lukker spillet.')}</ul>
   <h3>Luk spillet</h3>
-  <ul><li>Kom af med alle dine kort. Det kræver ${dk ? 'to canastaer' : 'én canasta med 4 spillere og to med 2 spillere'}.</li>
-  <li>${dk ? 'Dit sidste kort skal kasseres. Det er lukkekortet, og det' : 'Kasserer du dit sidste kort, er det lukkekortet. Det'} lægges med bagsiden op.</li></ul>
+  <ul>${li(`Kom af med alle dine kort. Det kræver ${dk ? 'to canastaer' : cs ? 'én canasta' : 'én canasta med 4 spillere og to med 2 spillere'}.`,
+    `${us ? 'Kasserer du dit sidste kort, er det lukkekortet. Det' : 'Dit sidste kort skal kasseres. Det er lukkekortet, og det'} lægges med bagsiden op.`,
+    cs && 'Indtil I har en canasta, skal du have mindst ét kort tilbage, når du har kasseret.')}</ul>
   <h3>Point</h3>
-  <table><tbody>${[['Joker', 50], ['Es og toer', 20], ['8 til konge', 10], ['4 til 7 og sort treer', 5], ['Ren canasta', 500], ['Canasta med joker eller toer', 300], ['Lukning', 100], ...(dk ? [] : [['Lukning på én tur (skjult)', 200]])].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
-  <p>Kort, du har tilbage på hånden, trækkes fra.</p>
+  <table><tbody>${[['Joker', 50], ['Es og toer', 20], ['8 til konge', 10], ['4 til 7 og sort treer', 5], ['Ren canasta', 500], ['Canasta med joker eller toer', 300], ['Lukning', 100], ...(us ? [['Lukning på én tur (skjult)', 200]] : [])].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
+  <p>Kort, du har tilbage på hånden, trækkes fra.${cs ? ' <strong>Har I ingen canasta, når runden slutter, tæller alt minus:</strong> også røde treere og de kort, I har lagt ud.' : ''}</p>
   <h3>Dit niveau</h3>
   <p>Både du og modstanderne har et niveau fra 1 til 100. Dit stiger, når du vinder, og falder, når du taber. Slår du svære modstandere, stiger det mest. Med 4 spillere er din makker lige så god som modstanderne.</p>
   <p>Står der et niveau ved et navn ved bordet, er det en rigtig spillers fornavn og niveau. Computeren spiller for dem, og det ændrer ikke deres niveau.</p>

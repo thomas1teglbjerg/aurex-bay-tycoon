@@ -27,7 +27,7 @@ test('a higher level never has a weaker setting', () => {
 });
 
 test('higher levels beat lower ones in whole games', () => {
-  for (const rules of ['us', 'dk']) for (const n of [2, 4]) {
+  for (const rules of ['us', 'dk', 'cs']) for (const n of [2, 4]) {
     assert.ok(duel(n, 30, 5, 300, rules) > 0.58);
     assert.ok(duel(n, 75, 25, 12, rules) > 0.6);
   }
@@ -40,7 +40,7 @@ test('the player\'s level moves with the odds and finds the right place', () => 
   assert.ok(50 - after(false, 20) > 50 - after(false, 50) && after(false, 80) < 50);
   assert.ok(nextLevel(100, { difficulty: 100, players: 2, won: true, played: 0 }) <= 100 && nextLevel(1, { difficulty: 1, players: 2, won: false, played: 0 }) >= 1);
   // Players who start 30 levels wrong and always meet opponents at their shown level.
-  for (const rules of ['us', 'dk']) for (const players of [2, 4]) {
+  for (const rules of ['us', 'dk', 'cs']) for (const players of [2, 4]) {
     let off = 0;
     for (let i = 0; i < 400; i++) {
       let shown = 40;

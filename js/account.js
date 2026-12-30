@@ -62,11 +62,11 @@ async function token() {
 }
 const rest = async (path, options = {}) => call(`/rest/v1/${path}`, { ...options, token: await token() });
 
-// Adds a row. A column that the live database does not have yet (its migration is run by hand) is left out.
+// Adds a row. A column or value that the live database does not have yet (its migration is run by hand) is left out.
 async function insert(path, row, prefer, newest) {
   const send = body => rest(path, { method: 'POST', body, headers: { Prefer: prefer } });
   try { await send(row); return true; } catch (e) {
-    if (e.code !== 'PGRST204') throw e;
+    if (e.code !== 'PGRST204' && e.code !== '23514') throw e; // 23514: a value it does not know yet
     await send({ ...row, [newest]: undefined });
     return false;
   }

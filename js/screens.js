@@ -9,7 +9,8 @@ const note = f => (f.error ? `<p class="problem" role="alert">${esc(f.error)}</p
 const button = (f, text) => `<button class="btn main" ${f.wait ? 'disabled' : ''}>${f.wait ? 'Vent …' : text}</button>`;
 const PASSWORD = 'minlength="8"';
 
-export const RULE_SETS = [['dk', 'Danske regler', '13 kort, træk 1, luk med 2 canastaer'], ['us', 'Amerikanske regler', '11 kort, træk 1, luk med 1 canasta']];
+export const RULE_SETS = [['cs', 'Søndergaard regler', '13 kort, træk 1, luk med 1 canasta. Uden canasta tæller alt minus'], ['dk', 'Danske regler', '13 kort, træk 2, luk med 2 canastaer'], ['us', 'Amerikanske regler', '11 kort, træk 1, luk med 1 canasta']];
+export const rulesName = id => (RULE_SETS.find(r => r[0] === id) || RULE_SETS.at(-1))[1];
 
 export const LOGO = '<h1 class="logo"><img src="img/logo.webp" width="960" height="603" alt="Kanasta. Til ære for Chr. Søndergaard"></h1>';
 
@@ -71,7 +72,7 @@ export function homeHTML({ player, difficulty, auto, players, saved, offline, ne
 
 // Which rules new games follow.
 const rulesHTML = player => `<h3>Regler</h3><p>Gælder, når du starter et nyt spil.</p>
-    <div class="buttons">${RULE_SETS.map(([id, name]) => `<button class="btn${id === (player.rules || 'us') ? ' main' : ''}" data-rules="${id}" aria-pressed="${id === (player.rules || 'us')}">${name}</button>`).join('')}</div>`;
+    <div class="buttons rules">${RULE_SETS.map(([id, name]) => `<button class="btn${id === (player.rules || 'us') ? ' main' : ''}" data-rules="${id}" aria-pressed="${id === (player.rules || 'us')}">${name}</button>`).join('')}</div>`;
 
 // Everyone can be met as a computer player with their first name and level. It cannot be turned off, so it is said plainly.
 const MEET = 'Andre spillere kan møde en computer med dit fornavn og niveau. Andet om dig vises ikke.';
@@ -122,7 +123,7 @@ export function statsHTML(player, games) {
       <tr><td>Runder, du har lukket</td><td>${num(total('closed'))} af ${num(total('rounds'))}</td></tr></tbody></table>
     <h3>Efter sværhedsgrad</h3><table>${heading('Modstandere')}<tbody>${BANDS.map(([from, name], i) => row(`${name} (${from}–${(BANDS[i + 1]?.[0] || 101) - 1})`, inBand(i))).join('')}</tbody></table>
     <h3>Efter antal spillere</h3><table>${heading('Bord')}<tbody>${row('4 spillere', games.filter(g => g.players === 4))}${row('2 spillere', games.filter(g => g.players === 2))}</tbody></table>
-    ${games.some(g => g.rules === 'dk') ? `<h3>Efter regler</h3><table>${heading('Regler')}<tbody>${RULE_SETS.map(([id, name]) => row(name, games.filter(g => (g.rules || 'us') === id))).join('')}</tbody></table>` : ''}
+    ${games.some(g => g.rules && g.rules !== 'us') ? `<h3>Efter regler</h3><table>${heading('Regler')}<tbody>${RULE_SETS.map(([id, name]) => row(name, games.filter(g => (g.rules || 'us') === id))).join('')}</tbody></table>` : ''}
     ${metHTML(games)}
     <h3>Seneste spil</h3><table><thead><tr><th scope="col">Dato</th><th scope="col">Mod</th><th scope="col">Point</th><th scope="col">Niveau</th></tr></thead><tbody>
       ${games.slice(-10).reverse().map(g => `<tr><td>${new Date(g.finished_at).toLocaleDateString('da', { day: 'numeric', month: 'short' })}<br><strong>${g.won ? 'Vundet' : 'Tabt'}</strong></td><td>${g.difficulty}</td><td>${num(g.score_us)}<br>${num(g.score_them)}</td><td>${change(g)}</td></tr>`).join('')}</tbody></table>${close}`;
