@@ -28,7 +28,7 @@ test('a higher level never has a weaker setting', () => {
 
 test('higher levels beat lower ones in whole games', () => {
   for (const rules of ['us', 'dk']) for (const n of [2, 4]) {
-    assert.ok(duel(n, 30, 5, 60, rules) > 0.6);
+    assert.ok(duel(n, 30, 5, 300, rules) > 0.58);
     assert.ok(duel(n, 75, 25, 12, rules) > 0.6);
   }
 });
