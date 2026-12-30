@@ -117,7 +117,7 @@ export async function createPlayer(p) {
 // Results that could not be sent are sent first, so the level from the server is the newest.
 async function send() {
   while (waiting().length) {
-    await insert('canasta_games?on_conflict=id', waiting()[0], 'return=minimal,resolution=ignore-duplicates', 'rules');
+    await insert('canasta_games?on_conflict=id', waiting()[0], 'return=minimal,resolution=ignore-duplicates', 'points');
     write(own('unsent'), waiting().slice(1));
   }
 }
@@ -150,6 +150,21 @@ export async function opponents(difficulty) {
   const slow = new Promise(done => setTimeout(() => done([]), 2000));
   return Promise.race([rest('rpc/canasta_opponents', { method: 'POST', body: { difficulty } }), slow]).catch(() => []);
 }
+// The standings of the league for a year or a month in it. Own results are sent first. null: not there yet (no migration).
+export async function league(year, month) {
+  await flush().catch(() => {});
+  try {
+    const rows = await rest('rpc/canasta_league', { method: 'POST', body: { in_year: year, in_month: month || null } });
+    if (!month) write(own('league'), { year, rows });
+    return rows;
+  } catch (e) {
+    if (e.code !== 'PGRST202') throw e;
+    write(own('league'), null);
+    return null;
+  }
+}
+export const cachedLeague = year => { const l = read(own('league')); return l?.year === year ? l.rows : null; };
+
 // Which rules the player's new games follow. Works offline too: it is sent later.
 const sendRules = () => {
   const rules = read(own('rules'));

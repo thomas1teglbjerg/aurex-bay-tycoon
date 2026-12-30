@@ -53,6 +53,13 @@ export function nextLevel(level, { difficulty, players, rules, won, played }) {
   return Math.round(Math.min(100, Math.max(1, next)) * 100) / 100;
 }
 
+// Points for the league: a win gives most against opponents who are hard to beat, a loss costs most against easy ones.
+// The best a player can do is to meet opponents of the same level, whatever that level is.
+export function leaguePoints(level, { difficulty, players, rules, won }) {
+  const p = chance(level, difficulty, players, rules);
+  return won ? Math.max(1, Math.round(20 * (1 - p))) : 0 - Math.round(10 * p);
+}
+
 // What a new player can choose: id, level to start from, name, explanation.
 export const EXPERIENCE = [
   ['new', 8, 'Helt ny', 'Jeg skal lære reglerne'],

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../supabase/functions/_shared/engine.js';
 import { imagine } from '../supabase/functions/_shared/search.js';
-import { chooseMove, strength, chance, nextLevel, bandOf } from '../supabase/functions/_shared/level.js';
+import { chooseMove, strength, chance, leaguePoints, nextLevel, bandOf } from '../supabase/functions/_shared/level.js';
 
 // Whole games between two levels. Returns how often the first one wins.
 function duel(players, a, b, games, rules) {
@@ -23,6 +23,15 @@ test('a higher level never has a weaker setting', () => {
   for (let l = 2; l <= 100; l++) {
     const a = strength(l - 1), b = strength(l);
     assert.ok(b.mistakes <= a.mistakes && b.search >= a.search && b.sims >= a.sims, `level ${l}`);
+  }
+});
+
+test('league points: playing opponents of your own level pays best, at every level', () => {
+  for (const rules of ['us', 'dk']) for (const players of [2, 4]) for (const level of [10, 48, 80]) {
+    const worth = d => { const p = chance(level, d, players, rules), g = won => leaguePoints(level, { difficulty: d, players, rules, won }); return p * g(true) + (1 - p) * g(false); };
+    assert.equal(leaguePoints(level, { difficulty: level, players, rules, won: true }), 10);
+    assert.equal(leaguePoints(level, { difficulty: level, players, rules, won: false }), -5);
+    for (let d = 1; d <= 100; d++) assert.ok(worth(d) <= worth(level) + 0.6 && worth(d) > -0.5, `${rules} ${players} ${level} v ${d}: ${worth(d)}`);
   }
 });
 

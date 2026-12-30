@@ -46,12 +46,12 @@ export const oddsText = (level, difficulty, players, rules) => {
   return n >= 10 ? 'Du vinder næsten hver gang' : n <= 0 ? 'Du vinder næsten aldrig' : `Du vinder cirka ${n} ud af 10 spil`;
 };
 
-export function homeHTML({ player, difficulty, auto, players, saved, offline, news }) {
+export function homeHTML({ player, difficulty, auto, players, saved, offline, league }) {
   const level = Math.round(player.level);
   return `<main class="start home">
     <div class="col">${LOGO}
     <section class="mylevel"><b>${level}</b><div><h2>Dit niveau</h2><p>${bandOf(level)}, på en skala fra&nbsp;1&nbsp;til&nbsp;100</p></div></section>
-    ${news ? '<div class="news"><p><strong>Nyt:</strong> Nu kan I møde hinanden. Andre spillere kan møde en computer med dit fornavn og niveau. Andet om dig vises ikke.</p><button class="btn" data-act="news">OK</button></div>' : ''}
+    ${league}
     ${saved ? '<button class="btn main big" data-act="resume">Fortsæt spillet</button>' : ''}</div>
     <div class="col">
     <section class="setup">
@@ -74,7 +74,7 @@ const rulesHTML = player => `<h3>Regler</h3><p>Gælder, når du starter et nyt s
     <div class="buttons">${RULE_SETS.map(([id, name]) => `<button class="btn${id === (player.rules || 'us') ? ' main' : ''}" data-rules="${id}" aria-pressed="${id === (player.rules || 'us')}">${name}</button>`).join('')}</div>`;
 
 // Everyone can be met as a computer player with their first name and level. It cannot be turned off, so it is said plainly.
-const MEET = 'Andre spillere kan møde en computer med dit fornavn og niveau. Andet om dig vises ikke.';
+const MEET = 'Andre spillere kan møde en computer med dit fornavn og niveau. I ligaen kan de også se dine point og antallet af dine ligaspil. Andet om dig vises ikke.';
 
 // Real players met as opponents, the ones met most often first.
 function metHTML(games) {

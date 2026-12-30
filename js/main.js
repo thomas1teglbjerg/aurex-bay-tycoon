@@ -3,10 +3,11 @@ import {
   isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked, closedByDiscard, canOpen, mustTake, checkMeld, firstLap, rulesOf
 } from '../supabase/functions/_shared/engine.js';
 import { safeMove } from '../supabase/functions/_shared/bot.js';
-import { chooseMove, nextLevel, bandOf, EXPERIENCE } from '../supabase/functions/_shared/level.js';
+import { chooseMove, nextLevel, leaguePoints, bandOf, EXPERIENCE } from '../supabase/functions/_shared/level.js';
 import * as account from './account.js';
 import { CUP, confetti } from './party.js';
 import { isBig, sizeText, esc, LOGO, loginHTML, homeHTML, statsHTML, oddsText } from './screens.js';
+import { season, stripHTML, leagueHTML, afterHTML, leagueHelpHTML } from './league.js';
 import { snapshot, animate, clear, CLOSE_TURN } from './anim.js';
 
 const ME = 0, PAUSE = 800; // ms before a computer player's next move
@@ -140,12 +141,14 @@ function count(s) {
   const won = s.winner === teamOf(ME), before = player.level, played = account.cachedGames().length;
   const after = nextLevel(before, { difficulty: s.difficulty, players: s.players, rules: s.rules, won, played });
   s.levels = [before, after];
+  const points = leaguePoints(before, { difficulty: s.difficulty, players: s.players, rules: s.rules, won });
+  if (mySeason().counts) s.league = points;
   player = { ...player, level: after, current: null };
   account.saveResult({
     id: s.id, finished_at: new Date().toISOString(), players: s.players, rules: s.rules || 'us', difficulty: s.difficulty, won,
     score_us: s.scores[0], score_them: s.scores[1], rounds: s.round, canastas: s.canastas, closed: s.closed,
     opponents: (s.seats || []).filter((p, i) => p?.key && teamOf(i) !== teamOf(ME)),
-    level_before: before, level_after: after
+    level_before: before, level_after: after, points
   });
 }
 
@@ -378,9 +381,42 @@ function render() {
   if (key) app.querySelector(`[data-${key}="${focus[key]}"]`)?.focus({ preventScroll: true });
 }
 
+// The league. `page`: null (front page), { view: 'league', month, rows } or { view: 'after', points, won, before, rows }.
+let page = null, asking = 0;
+const mySeason = () => season(account.cachedGames());
+async function fetchLeague(month = 0) {
+  const s = mySeason(), id = ++asking, who = account.userId(), mine = () => id === asking && who === account.userId() && !game && !form;
+  let rows, error;
+  try { rows = await account.league(s.year, month && s.month); } catch (e) { error = e.message; }
+  if (!mine()) return;
+  if (page) {
+    if (page.view === 'after' && !rows?.some(r => r.me)) page = null; // no connection: straight to the front page
+    else page = { ...page, rows: rows || page.rows, error: error || 'Ligaen er ikke åben endnu.' };
+  } else if (error || JSON.stringify(rows) === shown) return;
+  render();
+  if (page?.view === 'league') {
+    const list = app.querySelector('.list'), me = list.querySelector('.you');
+    if (me && list.scrollHeight > list.clientHeight) list.scrollTop = me.offsetTop - list.clientHeight / 2;
+  }
+}
+let shown = ''; // the standings the front page was drawn with
+function openLeague(month = 0) {
+  account.store.write('canasta-news-league', true);
+  page = { view: 'league', month, rows: month ? null : account.cachedLeague(mySeason().year) };
+  render();
+  scrollTo(0, 0);
+  fetchLeague(month);
+}
+
 function renderStart() {
+  if (page && !form) {
+    app.innerHTML = page.view === 'league' ? leagueHTML(page, mySeason()) : afterHTML(page, mySeason());
+    return;
+  }
+  const league = form ? null : account.cachedLeague(mySeason().year);
+  shown = JSON.stringify(league);
   const saved = form ? null : savedGame();
-  app.innerHTML = form ? loginHTML(form) : homeHTML({ player, difficulty: difficulty(), auto: choice.auto, players: choice.players, saved, offline, news: !account.store.read('canasta-news-players') });
+  app.innerHTML = form ? loginHTML(form) : homeHTML({ player, difficulty: difficulty(), auto: choice.auto, players: choice.players, saved, offline, league: stripHTML(league, mySeason(), !account.store.read('canasta-news-league')) });
   if (form?.wait === undefined && matchMedia('(hover: hover)').matches) app.querySelector('input:not([value])')?.focus();
 }
 
@@ -520,14 +556,14 @@ async function start() {
 
 /* ---------- login ---------- */
 
-const enter = p => { player = p; form = null; render(); };
+const enter = p => { player = p; form = null; render(); fetchLeague(); };
 async function logout() {
   if (account.unsent() && !confirm('Et spil er ikke sendt endnu, fordi du ikke er på nettet. Vil du logge ud alligevel?')) return;
   run++;
   clearTimeout(timer);
   if (dialog.open) dialog.close();
   account.signOut();
-  game = player = null;
+  game = player = page = null;
   form = { view: 'in' };
   render();
 }
@@ -558,7 +594,7 @@ async function submit(values) {
       return render();
     }
     if (view === 'player') {
-      account.store.write('canasta-news-players', true); // told on this screen
+      account.store.write('canasta-news-league', true); // told on this screen
       const { first, last, experience, rules } = form.values, level = EXPERIENCE.find(([id]) => id === experience)[1];
       return enter(await account.createPlayer({ first_name: first.trim(), last_name: last.trim(), experience, start_level: level, level, rules }));
     }
@@ -590,10 +626,14 @@ const ACTIONS = {
     <div class="buttons"><button class="btn main" data-act="start">Start nyt spil</button><button class="btn" data-act="close">Fortryd</button></div>`) : start()),
   points: () => showResult(),
   start: () => { dialog.close(); start(); },
-  news: () => { account.store.write('canasta-news-players', true); render(); },
+  league: () => openLeague(), leaguehelp: () => open(leagueHelpHTML()), home: () => { page = null; render(); scrollTo(0, 0); fetchLeague(); },
   auto: () => choose({ auto: true }), stats: () => open(statsHTML(player, account.cachedGames())), logout,
   // Back to the front page. A game in progress stays saved.
-  quit: () => { run++; busy = false; clear(); clearTimeout(timer); dialog.close(); if (game.winner !== null) save(); else { save(); player.current = game; } game = null; ui = fresh(); render(); }
+  quit: () => { const { league, winner } = game; run++; busy = false; clear(); clearTimeout(timer); dialog.close(); if (game.winner !== null) save(); else { save(); player.current = game; } game = null; ui = fresh();
+    page = winner !== null && league !== undefined ? { view: 'after', points: league, won: winner === teamOf(ME), before: account.cachedLeague(mySeason().year)?.find(r => r.me)?.place } : null;
+    render();
+    fetchLeague();
+  }
 };
 
 document.addEventListener('click', e => {
@@ -629,6 +669,7 @@ document.addEventListener('click', e => {
     render();
   }
   else if (b.dataset.view) { form = { view: b.dataset.view, values: form.values }; render(); }
+  else if (b.dataset.month) openLeague(+b.dataset.month);
   else if (b.dataset.level) choose({ auto: false, difficulty: Math.min(100, Math.max(1, difficulty() + +b.dataset.level)) });
   else if (b.dataset.rules) {
     player = { ...player, rules: b.dataset.rules };

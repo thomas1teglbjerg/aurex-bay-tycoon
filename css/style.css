@@ -63,7 +63,7 @@ h1, h2, p { margin: 0; }
 @media (min-width: 700px) and (min-height: 600px) {
   .home { margin: 0; width: 100%; min-height: 100%; padding: 26px 46px 10px; gap: 20px; grid-template-rows: auto 1fr auto; }
   .home .col { gap: 18px; }
-  .home .col:first-child { flex-flow: row wrap; align-items: center; justify-content: space-between; } .home .logo { flex: 0 0 48%; } .mylevel { flex: 1 1 0; margin-left: 20px; } .home .logo img { width: 100%; } .home .news { flex: 0 0 100%; }
+  .home .col:first-child { flex-flow: row wrap; align-items: center; justify-content: space-between; } .home .logo { flex: 0 0 48%; } .mylevel { flex: 1 1 0; margin-left: 20px; } .home .logo img { width: 100%; }
   .mylevel { gap: 22px; } .mylevel > b { font-size: 104px; line-height: .8; letter-spacing: -.03em; }
   .mylevel h2 { font-size: 27px; white-space: nowrap; } .mylevel p { font-size: 18px; }
   .setup { flex: 1; align-content: space-evenly; padding: 18px 30px; gap: 14px; } .setup h2 { font-size: 26px; }
@@ -71,11 +71,10 @@ h1, h2, p { margin: 0; }
   .dial .btn { width: 76px; height: 76px; font-size: 38px; } .dial output b { font-size: 84px; } .dial output span { font-size: 21px; } .odds { font-size: 19px !important; }
   .seg .btn { padding: 14px; font-size: 19px; } .seg small { font-size: 16px; }
   .home .btn.big { min-height: 70px; font-size: 25px; }
-  .news p { font-size: 16px; }
 }
 @media (min-width: 900px) and (min-height: 600px) and (orientation: landscape) {
   .home { grid-template: 1fr auto / minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 64px; padding: 34px 46px 6px 54px; }
-  .home .col:first-child { flex-flow: column; align-items: stretch; } .home .logo, .home .news, .mylevel { flex: none; margin-left: 0; } .home .logo img { width: min(100%, 520px); margin: 0; }
+  .home .col:first-child { flex-flow: column; align-items: stretch; } .home .logo, .mylevel { flex: none; margin-left: 0; } .home .logo img { width: min(100%, 520px); margin: 0; }
   .home footer { grid-column: 1 / -1; }
 }
 /* Less height, as in Safari with tabs */
@@ -85,7 +84,6 @@ h1, h2, p { margin: 0; }
   .seg .btn { padding: 8px; font-size: 17px; } .seg small { font-size: 14px; } .home .btn.big { min-height: 58px; font-size: 21px; } .mylevel > b { font-size: 84px; }
 }
 
-.news { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; background: var(--deep); border: 1px solid var(--line); } .news p { font-size: 15px; line-height: 1.35; }
 
 /* Table: one player on each side */
 #app.table { grid-template: "scores top tools" auto "left felt right" minmax(0, 1fr) "mine mine mine" auto / var(--seat) minmax(0, 1fr) var(--seat); }
@@ -252,6 +250,42 @@ dialog.win { width: 100vw; height: 100dvh; max-width: none; max-height: none; bo
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
+/* The league: strip on the front page, standings, and the points after a game */
+.strip { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 10px 18px 10px 14px; border-radius: 16px; background: var(--deep); border: 1px solid var(--line); text-align: left; }
+.strip > span:not(.card) { flex: 1; min-width: 0; } .strip b { display: block; font-size: 20px; line-height: 1.2; color: var(--sun); } .strip small { font-size: 16px; color: var(--soft); } .strip i { font-style: normal; font-size: 32px; line-height: 1; color: var(--sun); }
+.strip .card { width: 56px; height: 80px; --r: 7px; } .strip .card .c { font-size: 21px; left: 6px; top: 5px; } .strip .card .s { font-size: 14px; left: 6px; top: 26px; } .strip .card .m { font-size: 26px; right: 5px; bottom: 4px; }
+.liga { width: min(560px, 100%); margin: 0 auto; padding: 12px 4px; display: grid; gap: 18px; align-content: start; }
+.liga h1 { font-size: 36px; line-height: 1.05; letter-spacing: -.02em; color: var(--sun); font-weight: 800; }
+.liga header { display: grid; gap: 8px; } .liga header p { color: var(--soft); font-size: 17px; }
+.liga .left { display: flex; flex-direction: column; justify-content: space-evenly; gap: 16px; min-height: 0; }
+.pod { --w: clamp(88px, 25vw, 132px); display: flex; justify-content: center; align-items: flex-end; gap: calc(var(--w) * .12); }
+.pod figure { margin: 0; text-align: center; width: var(--w); } .pod figure.top1 { --w2: calc(var(--w) * 1.26); width: var(--w2); }
+.pod .card { --k: var(--w); width: 100%; height: auto; aspect-ratio: 92 / 132; --r: 12px; box-shadow: 0 6px 18px #0008; } .pod .top1 .card { --k: var(--w2); box-shadow: 0 0 0 4px var(--sun), 0 6px 18px #0008; }
+.pod .card .c { font-size: calc(var(--k) * .35); left: 9%; top: 6%; } .pod .card .s { font-size: calc(var(--k) * .235); left: 9%; top: 33%; }
+.pod figcaption b, .pod figcaption span { display: block; overflow: hidden; text-overflow: ellipsis; } .pod figcaption b { font-size: 20px; line-height: 1.2; margin-top: 10px; } .pod figcaption span { font-size: 17px; color: var(--soft); } .pod .top1 b { font-size: 24px; } .pod .top1 figcaption span { color: var(--sun); font-weight: 700; }
+.standing { display: flex; align-items: center; gap: 18px; padding: 14px 20px; border-radius: 16px; background: var(--sun); color: var(--ink); }
+.standing > b { font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: -.03em; } .standing h2 { font-size: 21px; line-height: 1.2; } .standing p { font-size: 17px; line-height: 1.3; }
+.list { background: var(--deep); border: 1px solid var(--line); border-radius: 16px; overflow: hidden auto; overscroll-behavior: contain; position: relative; } .list ol { list-style: none; margin: 0; padding: 0; } .how { padding: 26px 28px; } .how h2 { font-size: 23px; line-height: 1.25; } .how ul { margin: 16px 0 0; padding-left: 22px; display: grid; gap: 12px; font-size: 19px; line-height: 1.35; color: var(--soft); }
+.list .none { padding: 40px 24px; text-align: center; font-size: 19px; color: var(--soft); }
+.lrow { display: grid; grid-template-columns: 34px 44px minmax(0, 1fr) 46px 60px; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px; font-size: 19px; border-top: 1px solid #c7a65633; } .lrow > :nth-child(n + 4) { text-align: right; font-variant-numeric: tabular-nums; }
+.lrow.h { min-height: 40px; font-size: 15px; color: var(--soft); border: 0; position: sticky; top: 0; background: #02200a; z-index: 1; }
+.lrow .n { font-weight: 800; color: var(--sun); font-size: 21px; } .lrow .p { font-weight: 800; font-size: 21px; } .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .who small { font-size: 15px; color: var(--soft); margin-left: 8px; }
+.lrow .up { color: #8fe08a; } .lrow .down { color: #ff9d8c; } .lrow .same { color: #ffffff80; } .lrow .up, .lrow .down { font-size: 16px; font-weight: 700; white-space: nowrap; }
+.lrow.you { background: var(--sun); color: var(--ink); } .lrow.you .n, .lrow.you small { color: var(--ink); } .lrow.you .up { color: #17601c; } .lrow.you .down { color: #97170f; } .lrow.you .same { color: #1b1e1c99; }
+.liga footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; } .liga footer .link { font-size: 17px; }
+.after { width: min(560px, 100%); margin: auto; padding: 12px; display: grid; gap: 18px; text-align: center; } .after h2 { font-size: 27px; line-height: 1.2; } .after p { font-size: 19px; color: var(--soft); } .after .list { text-align: left; } .after .btn { min-height: 64px; font-size: 22px; }
+.plus { font-size: 96px; line-height: 1; font-weight: 800; color: var(--sun); letter-spacing: -.03em; } .plus.minus { color: #fff; }
+@media (min-width: 700px) and (min-height: 600px) {
+  .liga { width: 100%; padding: 20px 46px 8px; } .liga header { grid-template-columns: auto 1fr 300px; align-items: center; gap: 22px; } .liga h1 { font-size: 44px; } .liga .seg .btn { padding: 8px; font-size: 18px; }
+  .liga .pod { --w: 138px; }
+  .strip b { font-size: 23px; } .strip small { font-size: 18px; }
+}
+@media (min-width: 900px) and (min-height: 600px) and (orientation: landscape) {
+  .liga { height: calc(100dvh - 2 * var(--pad)); padding: 14px 40px 4px 46px; margin: 0; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.08fr); gap: 14px 44px; align-content: stretch; } .liga header, .liga footer { grid-column: 1 / -1; }
+}
+@media (min-width: 900px) and (min-height: 600px) and (max-height: 760px) and (orientation: landscape) { .liga .pod { --w: 116px; } .strip .card { width: 45px; height: 64px; } .strip .card .c { font-size: 18px; } .strip .card .s { display: none; } .strip { padding: 6px 16px 6px 10px; } }
+@media (max-width: 699px) { .liga .lrow { grid-template-columns: 26px 38px minmax(0, 1fr) 30px 46px; padding: 0 12px; font-size: 18px; } .who small { display: block; margin: 0; } .liga .lrow:not(.h) { min-height: 58px; } }
+
 /* Large text (html.big): bigger letters and cards. In landscape the two piles move to the right, so that the melds get the height. */
 .big { --soft: #fff; --line: #e0c37acc; --muted: #3c433e; --cw: 100px; --ch: 140px; --mw: 86px; --seat: 128px; --spread: 180px; }
 .big .art { --fw: 78%; } .big .art.J0, .big .art.J1 { --fw: 69%; } .big .slot .art { --fw: 72%; } .big .art.JOKER { --fw: 96%; } .big .slot .art.JOKER { --fw: 80%; } .big .meld .art.JOKER { --fw: 88%; }
@@ -274,7 +308,7 @@ dialog.win { width: 100vw; height: 100dvh; max-width: none; max-height: none; bo
 .big .party .final { font-size: 28px; } .big .final b { font-size: 38px; } .big .party .rise { font-size: 25px; } .big .rise b { font-size: 32px; } .big .win .buttons .btn { font-size: 24px; min-height: 66px; }
 .big .start:not(.home) { width: min(620px, 100%); padding: 8px 12px; gap: 8px; } .big .start:not(.home) .logo img { width: min(290px, 74%); } .big .start h2 { font-size: 27px; } .big .start p, .big .field { font-size: 21px; } .big .field input { font-size: 25px; min-height: 62px; } .big .link, .big .home footer .link { font-size: 22px; }
 .big .pick b { font-size: 23px; } .big .pick small { font-size: 20px; } .big .pick input { width: 28px; height: 28px; }
-.big .mylevel p, .big .news p, .big .dial output span { font-size: 21px; } .big .seg .btn { font-size: 24px; } .big .seg small { font-size: 18px; font-weight: 600; } .big .home .btn.big { font-size: 29px; }
+.big .mylevel p, .big .dial output span { font-size: 21px; } .big .seg .btn { font-size: 24px; } .big .seg small { font-size: 18px; font-weight: 600; } .big .home .btn.big { font-size: 29px; }
 .big .setup input { height: 54px; } .big .odds { font-size: 23px !important; } .big .setup .btn.line { font-size: 21px; }
 @media (min-width: 700px) and (min-height: 600px) { .big .home { width: 100%; } }
 @media (min-width: 900px) and (orientation: landscape) {
@@ -316,3 +350,6 @@ dialog.win { width: 100vw; height: 100dvh; max-width: none; max-height: none; bo
 .error.info { left: 56px; transform: none; bottom: calc(100% + 8px); padding: 7px 14px; background: var(--deep); color: #fff; border: 1px solid var(--line); }
 @media (max-width: 1100px) { .big .error.info { font-size: 19px; padding: 7px 10px; } }
 @media (max-width: 699px) { .error.info { position: static; order: -1; align-self: center; margin: 0 auto 4px; } .big .error.info { font-size: 18px; } }
+.big .how h2 { font-size: 27px; } .big .how ul { font-size: 23px; } .big .strip b { font-size: 26px; } .big .strip small { font-size: 21px; } .big .lrow { font-size: 24px; min-height: 64px; grid-template-columns: 38px 48px minmax(0, 1fr) 42px 64px; } .big .lrow.h { font-size: 19px; min-height: 46px; } .big .lrow .n, .big .lrow .p { font-size: 26px; } .big .who small { display: block; margin: 0; font-size: 19px; }
+.big .standing h2 { font-size: 26px; } .big .standing p, .big .liga header p, .big .liga footer .link { font-size: 21px; } .big .liga .seg .btn { font-size: 21px; padding: 8px; } .big .pod figcaption b { font-size: 25px; } .big .pod figcaption span { font-size: 21px; } .big .after p { font-size: 23px; } .big .after h2 { font-size: 32px; }
+@media (max-width: 699px) { .big .liga .lrow { grid-template-columns: 30px 42px minmax(0, 1fr) 30px 52px; font-size: 21px; } }
