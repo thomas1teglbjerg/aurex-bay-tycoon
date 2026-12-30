@@ -380,7 +380,7 @@ function render() {
 
 function renderStart() {
   const saved = form ? null : savedGame();
-  app.innerHTML = form ? loginHTML(form) : homeHTML({ player, difficulty: difficulty(), auto: choice.auto, players: choice.players, saved, offline, news: player.visible !== undefined && !account.store.read('canasta-news-players') });
+  app.innerHTML = form ? loginHTML(form) : homeHTML({ player, difficulty: difficulty(), auto: choice.auto, players: choice.players, saved, offline, news: !account.store.read('canasta-news-players') });
   if (form?.wait === undefined && matchMedia('(hover: hover)').matches) app.querySelector('input:not([value])')?.focus();
 }
 
@@ -559,8 +559,8 @@ async function submit(values) {
     }
     if (view === 'player') {
       account.store.write('canasta-news-players', true); // told on this screen
-      const { first, last, experience, rules } = form.values, visible = values.visible === 'on', level = EXPERIENCE.find(([id]) => id === experience)[1];
-      return enter(await account.createPlayer({ first_name: first.trim(), last_name: last.trim(), experience, start_level: level, level, visible, rules }));
+      const { first, last, experience, rules } = form.values, level = EXPERIENCE.find(([id]) => id === experience)[1];
+      return enter(await account.createPlayer({ first_name: first.trim(), last_name: last.trim(), experience, start_level: level, level, rules }));
     }
     if (view === 'reset') await account.newPassword(values.password);
     else await account[view === 'up' ? 'signUp' : 'signIn']({ ...values, email: values.email.trim(), first: values.first?.trim(), last: values.last?.trim() });
@@ -591,16 +591,6 @@ const ACTIONS = {
   points: () => showResult(),
   start: () => { dialog.close(); start(); },
   news: () => { account.store.write('canasta-news-players', true); render(); },
-  visible: async () => {
-    const visible = !player.visible;
-    let error;
-    try {
-      await account.setVisible(visible);
-      player = { ...player, visible };
-    } catch (e) { error = e.message; }
-    open(statsHTML(player, account.cachedGames(), error));
-    dialog.querySelector('#meet').scrollIntoView();
-  },
   auto: () => choose({ auto: true }), stats: () => open(statsHTML(player, account.cachedGames())), logout,
   // Back to the front page. A game in progress stays saved.
   quit: () => { run++; busy = false; clear(); clearTimeout(timer); dialog.close(); if (game.winner !== null) save(); else { save(); player.current = game; } game = null; ui = fresh(); render(); }

@@ -35,7 +35,7 @@ export function loginHTML(f) {
       <div class="levels">${EXPERIENCE.map(([id, , name, text]) => `<label class="pick"><input type="radio" name="experience" value="${id}" ${v.experience === id ? 'checked' : ''} required><span><b>${name}</b><small>${text}</small></span></label>`).join('')}</div>
       <h2>Hvilke regler vil du spille efter?</h2><p>Du kan altid skifte under Profil.</p>
       <div class="levels">${RULE_SETS.map(([id, name, text]) => `<label class="pick"><input type="radio" name="rules" value="${id}" ${v.rules === id ? 'checked' : ''} required><span><b>${name}</b><small>${text}</small></span></label>`).join('')}</div>
-      <label class="pick"><input type="checkbox" name="visible" ${v.experience && !v.visible ? '' : 'checked'}><span><b>Andre spillere må møde mig</b><small>De møder en computer med dit fornavn og niveau. Intet andet vises.</small></span></label>
+      <p>${MEET}</p>
       ${note(f)}${button(f, 'Kom i gang')}<button type="button" class="link" data-act="logout">Log ud</button>`
   };
   return `<main class="start">${LOGO}<form class="login" data-form="${f.view}">${views[f.view]}</form><button class="link size" data-act="size">${sizeText()}</button></main>`;
@@ -51,7 +51,7 @@ export function homeHTML({ player, difficulty, auto, players, saved, offline, ne
   return `<main class="start home">
     <div class="col">${LOGO}
     <section class="mylevel"><b>${level}</b><div><h2>Dit niveau</h2><p>${bandOf(level)}, på en skala fra&nbsp;1&nbsp;til&nbsp;100</p></div></section>
-    ${news ? '<div class="news"><p><strong>Nyt:</strong> Nu kan I møde hinanden. Andre spillere kan møde en computer med dit fornavn og niveau. Du kan slå det fra nederst i Profil.</p><button class="btn" data-act="news">OK</button></div>' : ''}
+    ${news ? '<div class="news"><p><strong>Nyt:</strong> Nu kan I møde hinanden. Andre spillere kan møde en computer med dit fornavn og niveau. Andet om dig vises ikke.</p><button class="btn" data-act="news">OK</button></div>' : ''}
     ${saved ? '<button class="btn main big" data-act="resume">Fortsæt spillet</button>' : ''}</div>
     <div class="col">
     <section class="setup">
@@ -73,11 +73,8 @@ export function homeHTML({ player, difficulty, auto, players, saved, offline, ne
 const rulesHTML = player => `<h3>Regler</h3><p>Gælder, når du starter et nyt spil.</p>
     <div class="buttons">${RULE_SETS.map(([id, name]) => `<button class="btn${id === (player.rules || 'us') ? ' main' : ''}" data-rules="${id}" aria-pressed="${id === (player.rules || 'us')}">${name}</button>`).join('')}</div>`;
 
-// May other players meet a computer with my name and level?
-const meetHTML = (player, error) => (player.visible === undefined ? '' : `<h3 id="meet">Andre spillere må møde mig</h3>
-    <p>De møder en computer, der spiller på dit niveau. De ser kun dit fornavn og dit niveau, og deres spil ændrer ikke dit niveau.</p>
-    ${error ? `<p role="alert"><strong>${esc(error)}</strong></p>` : ''}
-    <div class="buttons">${[[true, 'Ja'], [false, 'Nej']].map(([k, name]) => `<button class="btn${k === player.visible ? ' main' : ''}" data-act="visible" aria-pressed="${k === player.visible}" ${k === player.visible ? 'disabled' : ''}>${name}</button>`).join('')}</div>`);
+// Everyone can be met as a computer player with their first name and level. It cannot be turned off, so it is said plainly.
+const MEET = 'Andre spillere kan møde en computer med dit fornavn og niveau. Andet om dig vises ikke.';
 
 // Real players met as opponents, the ones met most often first.
 function metHTML(games) {
@@ -102,9 +99,9 @@ function curve(levels) {
     <polyline points="${last.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/><circle cx="${x(last.length - 1)}" cy="${y(end)}" r="5"/></svg>`;
 }
 
-export function statsHTML(player, games, error) {
+export function statsHTML(player, games) {
   const won = games.filter(g => g.won), head = `<h2>${esc(player.first_name)} ${esc(player.last_name)}</h2>${rulesHTML(player)}<h3>Statistik</h3>`;
-  const close = `${meetHTML(player, error)}<div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`;
+  const close = `<h3>Andre spillere</h3><p>${MEET} Deres spil ændrer ikke dit niveau.</p><div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`;
   if (!games.length) return `${head}<p>Dit niveau er ${Math.round(player.level)}. Når du har spillet dit første spil færdigt, kan du se din udvikling her.</p>${close}`;
   let best = 0, run = 0;
   for (const g of games) { run = g.won ? run + 1 : 0; best = Math.max(best, run); }

@@ -129,11 +129,6 @@ export async function load() {
   await flush();
   const [player] = await rest('canasta_players?select=*');
   if (!player) return null;
-  if (player.visible !== undefined && read(own('hide'))) {
-    await setVisible(false);
-    player.visible = false;
-    write(own('hide'), null);
-  }
   const chosen = read(own('rules')); // chosen here, but not on the server yet
   if (chosen) {
     player.rules = chosen;
@@ -165,10 +160,6 @@ export function setRules(rules) {
   write(own('rules'), rules);
   write(own('player'), { ...cachedPlayer(), rules });
   sendRules();
-}
-export async function setVisible(visible) {
-  await rest(`canasta_players?id=eq.${userId()}`, { method: 'PATCH', body: { visible }, headers: { Prefer: 'return=minimal' } });
-  write(own('player'), { ...cachedPlayer(), visible });
 }
 
 export function saveResult(g) {
