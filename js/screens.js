@@ -12,7 +12,7 @@ const PASSWORD = 'minlength="8"';
 export const RULE_SETS = [['cs', 'Søndergaard regler', '13 kort, træk 1, luk med 1 canasta. Uden canasta tæller alt minus'], ['dk', 'Danske regler', '13 kort, træk 2, luk med 2 canastaer'], ['us', 'Amerikanske regler', '11 kort, træk 1, luk med 1 canasta']];
 export const rulesName = id => (RULE_SETS.find(r => r[0] === id) || RULE_SETS.at(-1))[1];
 
-export const LOGO = '<h1 class="logo"><img src="img/logo.webp" width="960" height="603" alt="Kanasta. Til ære for Chr. Søndergaard"></h1>';
+export const LOGO = '<h1 class="logo"><img src="img/logo-inspireret.webp" width="960" height="603" alt="Kanasta. Inspireret af Chr. Søndergaard"></h1>';
 
 // Large text for players with poor eyesight. Kept on the device, since the screens differ.
 export const isBig = () => document.documentElement.classList.contains('big');
