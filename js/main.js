@@ -7,6 +7,7 @@ import { chooseMove, nextLevel, bandOf, EXPERIENCE } from '../supabase/functions
 import * as account from './account.js';
 import { CUP, confetti } from './party.js';
 import { isBig, sizeText, esc, LOGO, loginHTML, homeHTML, statsHTML, oddsText, rulesName } from './screens.js';
+import { stripHTML, rankingHTML, rankingHelpHTML } from './ranking.js';
 import { snapshot, animate, clear, CLOSE_TURN } from './anim.js';
 
 const ME = 0, PAUSE = 800; // ms before a computer player's next move
@@ -378,9 +379,30 @@ function render() {
   if (key) app.querySelector(`[data-${key}="${focus[key]}"]`)?.focus({ preventScroll: true });
 }
 
+// The ranking. `page`: null (front page) or { rows, error }.
+let page = null, asking = 0, shown = '';
+const played = () => account.cachedGames().length;
+async function fetchRanking() {
+  const id = ++asking, who = account.userId();
+  let rows, error;
+  try { rows = await account.ranking(); } catch (e) { error = e.message; }
+  if (id !== asking || who !== account.userId() || game || form) return;
+  if (page) page = { rows: rows || page.rows, error: error || 'Ranglisten er ikke åben endnu.' };
+  else if (error || JSON.stringify(rows) === shown) return;
+  render();
+  const list = page && app.querySelector('.list'), me = list?.querySelector('.you');
+  if (me && me.offsetTop + me.offsetHeight > list.clientHeight) list.scrollTop = me.offsetTop - list.clientHeight / 2;
+}
+
 function renderStart() {
+  if (page && !form) {
+    app.innerHTML = rankingHTML(page, played());
+    return;
+  }
+  const rows = form ? null : account.cachedRanking();
+  shown = JSON.stringify(rows);
   const saved = form ? null : savedGame();
-  app.innerHTML = form ? loginHTML(form) : homeHTML({ player, difficulty: difficulty(), auto: choice.auto, players: choice.players, saved, offline, news: !account.store.read('canasta-news-players') });
+  app.innerHTML = form ? loginHTML(form) : homeHTML({ player, difficulty: difficulty(), auto: choice.auto, players: choice.players, saved, offline, ranking: stripHTML(rows, played(), !account.store.read('canasta-news-ranking')) });
   if (form?.wait === undefined && matchMedia('(hover: hover)').matches) app.querySelector('input:not([value])')?.focus();
 }
 
@@ -521,14 +543,14 @@ async function start() {
 
 /* ---------- login ---------- */
 
-const enter = p => { player = p; form = null; render(); };
+const enter = p => { player = p; form = null; render(); fetchRanking(); };
 async function logout() {
   if (account.unsent() && !confirm('Et spil er ikke sendt endnu, fordi du ikke er på nettet. Vil du logge ud alligevel?')) return;
   run++;
   clearTimeout(timer);
   if (dialog.open) dialog.close();
   account.signOut();
-  game = player = null;
+  game = player = page = null;
   form = { view: 'in' };
   render();
 }
@@ -559,7 +581,7 @@ async function submit(values) {
       return render();
     }
     if (view === 'player') {
-      account.store.write('canasta-news-players', true); // told on this screen
+      account.store.write('canasta-news-ranking', true); // told on this screen
       const { first, last, experience, rules } = form.values, level = EXPERIENCE.find(([id]) => id === experience)[1];
       return enter(await account.createPlayer({ first_name: first.trim(), last_name: last.trim(), experience, start_level: level, level, rules }));
     }
@@ -591,10 +613,11 @@ const ACTIONS = {
     <div class="buttons"><button class="btn main" data-act="start">Start nyt spil</button><button class="btn" data-act="close">Fortryd</button></div>`) : start()),
   points: () => showResult(),
   start: () => { dialog.close(); start(); },
-  news: () => { account.store.write('canasta-news-players', true); render(); },
+  ranking: () => { account.store.write('canasta-news-ranking', true); page = { rows: account.cachedRanking() }; render(); scrollTo(0, 0); fetchRanking(); },
+  rankinghelp: () => open(rankingHelpHTML()), home: () => { page = null; render(); scrollTo(0, 0); },
   auto: () => choose({ auto: true }), stats: () => open(statsHTML(player, account.cachedGames())), logout,
   // Back to the front page. A game in progress stays saved.
-  quit: () => { run++; busy = false; clear(); clearTimeout(timer); dialog.close(); if (game.winner !== null) save(); else { save(); player.current = game; } game = null; ui = fresh(); render(); }
+  quit: () => { run++; busy = false; clear(); clearTimeout(timer); dialog.close(); if (game.winner !== null) save(); else { save(); player.current = game; } game = null; ui = fresh(); render(); fetchRanking(); }
 };
 
 document.addEventListener('click', e => {

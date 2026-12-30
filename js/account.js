@@ -150,6 +150,21 @@ export async function opponents(difficulty) {
   const slow = new Promise(done => setTimeout(() => done([]), 2000));
   return Promise.race([rest('rpc/canasta_opponents', { method: 'POST', body: { difficulty } }), slow]).catch(() => []);
 }
+// The ranking. Own results are sent first. null: the database does not have it yet (its migration is run by hand).
+export async function ranking() {
+  await flush().catch(() => {});
+  try {
+    const rows = await rest('rpc/canasta_ranking', { method: 'POST', body: {} });
+    write(own('ranking'), rows);
+    return rows;
+  } catch (e) {
+    if (e.code !== 'PGRST202') throw e;
+    write(own('ranking'), null);
+    return null;
+  }
+}
+export const cachedRanking = () => read(own('ranking'));
+
 // Which rules the player's new games follow. Works offline too: it is sent later.
 const sendRules = () => {
   const rules = read(own('rules'));
