@@ -10,7 +10,7 @@ export const byRank = cards => {
   return out;
 };
 
-// The cards that may be melded now: not those just picked up with the pile, where the rules say so.
+// The cards that may be used now: not those just picked up with the pile, where the rules say so.
 export const free = v => (v.locked?.length ? v.hand.filter(c => !v.locked.includes(c)) : v.hand);
 
 // Groups worth at least the minimum, spending as few wild cards as possible.
@@ -63,7 +63,7 @@ function takeMove(v, team) {
 // A wild card on a finished canasta is wasted, unless it empties the hand. This is the canasta that may take one
 // because the player can close the round in this very turn; a pure canasta is never spoiled.
 export function closingSpot(v, team) {
-  if (canastasOf(v, team) < canastasNeeded(v)) return null;
+  if (canastasOf(v, team) < canastasNeeded(v) || v.locked?.length) return null;
   const { closeByDiscard, keepWild } = rulesOf(v);
   const melds = Object.entries(v.melds[team]).filter(([r]) => r !== '3'), hand = free(v), wild = hand.filter(isWild).length;
   const spare = m => spareWild(v, m);
@@ -90,7 +90,7 @@ function meldMove(v, team) {
   }
   const hand = free(v), melds = v.melds[team], need = canastasNeeded(v), keep = rulesOf(v).closeByDiscard ? 1 : 0; // the card to close with
   const ready = canastasOf(v, team) >= need;
-  const room = v.hand.length - (ready ? keep : 2); // cards that may leave the hand
+  const room = v.locked?.length ? hand.length - 1 : v.hand.length - (ready ? keep : 2); // cards that may leave the hand
   // With 2 players and one card per turn, spreading out leaves no canasta, and then everything is minus. Wait with new
   // ranks: they are also the pairs that take the pile.
   const wait = !ready && v.players === 2 && rulesOf(v).allMinus && v.stockCount >= 20;
@@ -110,7 +110,7 @@ function meldMove(v, team) {
   for (const [rank, cards] of open) {
     const missing = 7 - cards.length, spare = spareWild(v, cards);
     // Finishing a canasta may use up the hand if it is the one that lets us go out.
-    const limit = canastasOf(v, team) + 1 >= need ? v.hand.length - keep : room;
+    const limit = canastasOf(v, team) + 1 >= need && !v.locked?.length ? v.hand.length - keep : room;
     if (missing > 0 && missing <= Math.min(spare, wild.length, limit)) {
       return { type: 'meld', groups: [{ rank, cards: wild.slice(0, missing) }] };
     }
@@ -136,8 +136,8 @@ function discardMove(v, team) {
     const risk = !theirs[r] ? 0 : pairOnly || (canastaShuts && isCanasta(theirs[r])) ? -25 : 40 + v.pile.length * 5;
     return (n - 1) * 30 + pointsOf(c) / 2 + risk - (seen[r] || 0) * 6;
   };
-  const natural = v.hand.filter(c => !isWild(c));
-  return { type: 'discard', card: (keepWild && natural.length ? natural : [...v.hand]).sort((a, b) => cost(a) - cost(b))[0] };
+  const hand = free(v), natural = hand.filter(c => !isWild(c));
+  return { type: 'discard', card: (keepWild && natural.length ? natural : [...hand]).sort((a, b) => cost(a) - cost(b))[0] };
 }
 
 // Would this leave too few cards in the hand without the canastas needed to go out?
@@ -148,6 +148,8 @@ function strands(v, team, move) {
   const used = groups.reduce((t, g) => t + g.cards.length, 0);
   const left = v.hand.length + (move.type === 'take' ? v.pile.filter(c => !isRed3(c)).length : 0) - used;
   if (rulesOf(v).closeByDiscard && left < 1) return true;
+  // One of the player's own cards must be left to discard.
+  if (move.type === 'take' ? rulesOf(v).topOnly && v.pile.length > 1 && v.hand.length - used + 1 < 1 : v.locked?.length && free(v).length - used < 1) return true;
   if (rulesOf(v).keepWild) {
     const gone = new Set(groups.flatMap(g => g.cards));
     if (![...v.hand, ...(move.type === 'take' ? v.pile : [])].some(c => !gone.has(c) && !isWild(c) && !isRed3(c))) return true;
@@ -180,6 +182,6 @@ export function carelessMove(v, mistakes, rng = Math.random) {
   const good = ruleMove(v);
   if (rng() >= mistakes || (v.phase === 'play' && closingSpot(v, teamOf(v.seat)))) return good; // never stops halfway through closing
   if (v.phase === 'draw') return draw(v);
-  const cards = v.hand.filter(c => !isWild(c));
+  const cards = free(v).filter(c => !isWild(c));
   return cards.length ? { type: 'discard', card: cards[Math.floor(rng() * cards.length)] } : discardMove(v, teamOf(v.seat));
 }

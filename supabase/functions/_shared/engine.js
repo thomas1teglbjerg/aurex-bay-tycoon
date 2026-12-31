@@ -19,7 +19,8 @@ const DANISH = {
 // Christian Søndergaard's own rules: the Danish ones, but wild cards may be discarded (and freeze the pile), the pile
 // also goes on a meld that is not a canasta yet, and a side without a canasta counts everything it has as minus.
 // A rank that is a canasta closes the pile for that side. The first player may take the card turned up at the start into
-// the hand instead of drawing. Of a pile that is taken only the top card may be melded in the same turn.
+// the hand instead of drawing. Of a pile that is taken only the top card may be used in the same turn: the
+// rest is neither melded nor discarded.
 const SOENDERGAARD = {
   ...DANISH, DRAW: { 2: 1, 4: 1 }, CANASTAS_TO_GO_OUT: { 2: 1, 4: 1 },
   keepWild: false, pairOnly: false, canastaShuts: true, allMinus: true, firstPick: true, topOnly: true
@@ -86,7 +87,7 @@ function deal(prev, rng) {
     stock: shuffle(Array.from({ length: 108 }, (_, i) => i), rng), pile: [],
     hands: Array.from({ length: players }, () => []),
     melds: [{}, {}], reds: [[], []],
-    turnNo: 0, locked: [], // locked: cards from the pile that may not be melded this turn
+    turnNo: 0, locked: [], // locked: cards from the pile that may not be used this turn
     // For going out concealed: the turn each player first melded (-1 once they added to a partner's meld),
     // and the ranks their team had on the table when the current turn began.
     laid: Array(players).fill(null), before: [],
@@ -168,6 +169,7 @@ function lay(s, seat, groups, top = null) {
     const rest = pickUp(s, seat, s.pile.slice(0, -1));
     if (rulesOf(s).topOnly) s.locked = rest;
   }
+  if (s.locked?.length && s.hands[seat].every(c => s.locked.includes(c))) fail('Behold et af dine egne kort at kassere. Kort fra bunken må først bruges i din næste tur');
   if (s.laid[seat] === null) s.laid[seat] = s.turnNo;
   const left = s.hands[seat].length, ready = canastasOf(s, team) >= canastasNeeded(s);
   if (rulesOf(s).closeByDiscard && !left) fail(ready ? 'Behold ét kort at lukke med' : `Behold mindst 2 kort, indtil I har ${wanted(s)}`);
@@ -280,6 +282,7 @@ export function act(s, seat, move) {
     if (s.phase !== 'play') fail('Træk et kort først');
     const hand = s.hands[seat];
     if (!hand.includes(move.card)) fail('Kortet er ikke på din hånd');
+    if (s.locked?.includes(move.card)) fail('Kort fra bunken må først kasseres i din næste tur');
     if (rulesOf(s).keepWild && isWild(move.card) && (hand.length === 1 || !hand.every(isWild))) fail('Jokere og toere må ikke kasseres');
     if (hand.length === 1 && canastasOf(s, team) < canastasNeeded(s)) fail('Du kan ikke lukke spillet endnu');
     s.hands[seat] = hand.filter(c => c !== move.card);

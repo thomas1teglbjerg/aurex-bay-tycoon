@@ -87,7 +87,7 @@ function candidates(v) {
     ok.sort((a, b) => spent(a) - spent(b)).slice(0, 5).forEach(groups => list.push({ type: 'meld', groups }));
   }
   const seen = new Set();
-  for (const c of v.hand) {
+  for (const c of hand) {
     const r = isBlack3(c) ? 'black' : rankOf(c);
     if (rulesOf(v).keepWild && isWild(c) && !v.hand.every(isWild)) continue;
     if (!seen.has(r)) { seen.add(r); list.push({ type: 'discard', card: c }); }

@@ -285,10 +285,19 @@ test('Søndergaard: only the top card of the pile is melded at once, the rest fr
   s = E.apply(s, 0, { type: 'take', cards: [] });
   const eights = { type: 'meld', groups: [{ rank: '8', cards: many('8', 3) }] };
   assert.throws(() => E.apply(s, 0, eights), /næste tur/);
-  s = E.apply(s, 0, { type: 'discard', card: c('K', 1) }); // discarding is allowed
+  assert.throws(() => E.apply(s, 0, { type: 'discard', card: c('K', 1) }), /næste tur/);
+  s = E.apply(s, 0, { type: 'discard', card: c('7') });
   for (let i = 0; i < 3; i++) { s = E.apply(s, s.turn, { type: 'draw' }); s = E.apply(s, s.turn, { type: 'discard', card: s.hands[s.turn][0] }); }
   s = E.apply(s, 0, { type: 'draw' });
   assert.doesNotThrow(() => E.apply(s, 0, eights));
+});
+
+test('Søndergaard: one own card must be left to discard after taking the pile', () => {
+  const s = soendergaard({ phase: 'draw', melds: [{ 9: many('9', 3) }, {}], pile: [c('5'), c('6'), c('K', 7)], hands: hand([c('K'), c('K', 1)]) });
+  assert.throws(() => E.apply(s, 0, { type: 'take', cards: [c('K'), c('K', 1)] }), /egne kort at kassere/);
+  assert.doesNotThrow(() => E.apply({ ...s, hands: hand([c('K'), c('K', 1), c('Q')]) }, 0, { type: 'take', cards: [c('K'), c('K', 1)] }));
+  const t = E.apply(soendergaard({ phase: 'draw', melds: [{ 9: many('9', 3) }, {}], pile: [c('5'), c('6'), c('9', 7)], hands: hand([c('9', 4)]) }), 0, { type: 'take', cards: [] });
+  assert.throws(() => E.apply(t, 0, { type: 'meld', groups: [{ rank: '9', cards: [c('9', 4)] }] }), /egne kort at kassere/);
 });
 
 test('Søndergaard: one canasta and a last card on the pile close the round; before that a card must stay', () => {

@@ -328,7 +328,7 @@ function handHTML() {
   let html = '';
   for (let r = 0; r < rows; r++) {
     html += '<div class="row">' + cards.slice(r * per, (r + 1) * per).map((c, i) =>
-      `<button class="${cls(c)}${ui.sel.has(c) ? ' sel' : ''}${ui.got.includes(c) ? ' new' : ''}${game.locked?.includes(c) ? ' later' : ''}" data-card="${c}" aria-pressed="${ui.sel.has(c)}" aria-label="${label(c)}${ui.got.includes(c) ? ', lige trukket' : ''}${game.locked?.includes(c) ? ', kan først lægges ud i næste tur' : ''}" style="${i ? `margin-left:${(step - cw).toFixed(1)}px` : ''}">${face(c)}</button>`).join('') + '</div>';
+      `<button class="${cls(c)}${ui.sel.has(c) ? ' sel' : ''}${ui.got.includes(c) ? ' new' : ''}${game.locked?.includes(c) ? ' later' : ''}" data-card="${c}" aria-pressed="${ui.sel.has(c)}" aria-label="${label(c)}${ui.got.includes(c) ? ', lige trukket' : ''}${game.locked?.includes(c) ? ', kan først bruges i næste tur' : ''}" style="${i ? `margin-left:${(step - cw).toFixed(1)}px` : ''}">${face(c)}</button>`).join('') + '</div>';
   }
   return html;
 }
@@ -494,7 +494,7 @@ const showRules = () => {
   <h3>Tag kasseringsbunken</h3>
   <ul>${li(`Det øverste kort skal lægges ud med det samme: med to ægte kort af samme værdi fra din hånd${dk ? ', også når I allerede har en udlægning af den' : ', med ét ægte kort og en joker eller toer, eller på en udlægning, I allerede har'}.`,
     cs && 'Har I canasta i den værdi, kan I ikke tage bunken, heller ikke med to ægte kort på hånden.',
-    cs && 'Kun det øverste kort må lægges ud med det samme. Resten af bunken er lidt mørkere på hånden og må først lægges ud i din næste tur.',
+    cs && 'Kun det øverste kort må bruges med det samme. Resten af bunken er lidt mørkere på hånden og må først lægges ud eller kasseres i din næste tur.',
     'Er det jeres første udlægning, så vælg alle de kort, du vil lægge ud, også jokere og toere, og tryk på bunken. Det øverste kort tæller med i pointene, men ikke resten af bunken.',
     !dk && 'Bunken er frossen, når der ligger en joker, en toer eller en rød treer i den. Så kræver det to ægte kort. Det samme gælder, indtil I har lagt ud.',
     dk ? 'En sort treer øverst spærrer bunken for den næste spiller.' : 'En sort treer, en joker eller en toer øverst spærrer bunken for den næste spiller.',
