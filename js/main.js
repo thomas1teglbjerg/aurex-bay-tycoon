@@ -36,7 +36,8 @@ function save() {
 }
 // The newest of the game on this device and the one on the server, if it is still going.
 function savedGame() {
-  const list = [account.localGame(), player?.current].filter(g => g?.hands && g.difficulty && g.winner === null);
+  const over = new Set(account.cachedGames().map(g => g.id)); // given up here or on another device
+  const list = [account.localGame(), player?.current].filter(g => g?.hands && g.difficulty && g.winner === null && !over.has(g.id));
   return list.sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null;
 }
 
@@ -381,7 +382,7 @@ function render() {
 
 // The ranking. `page`: null (front page) or { rows, error }.
 let page = null, asking = 0, shown = '';
-const played = () => account.cachedGames().length;
+const played = () => account.cachedGames().filter(g => !g.abandoned).length;
 async function fetchRanking() {
   const id = ++asking, who = account.userId();
   let rows, error;
@@ -506,7 +507,7 @@ const showRules = () => {
   <table><tbody>${[['Joker', 50], ['Es og toer', 20], ['8 til konge', 10], ['4 til 7 og sort treer', 5], ['Ren canasta', 500], ['Canasta med joker eller toer', 300], ['Lukning', 100], ...(us ? [['Lukning på én tur (skjult)', 200]] : [])].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
   <p>Kort, du har tilbage på hånden, trækkes fra.${cs ? ' <strong>Har I ingen canasta, når runden slutter, tæller alt minus:</strong> også røde treere og de kort, I har lagt ud.' : ''}</p>
   <h3>Dit niveau</h3>
-  <p>Både du og modstanderne har et niveau fra 1 til 100. Dit stiger, når du vinder, og falder, når du taber. Slår du svære modstandere, stiger det mest. Med 4 spillere er din makker lige så god som modstanderne.</p>
+  <p>Både du og modstanderne har et niveau fra 1 til 100. Dit stiger, når du vinder, og falder, når du taber. Slår du svære modstandere, stiger det mest. Starter du et nyt spil uden at spille det gamle færdigt, tæller det som et nederlag. Med 4 spillere er din makker lige så god som modstanderne.</p>
   <p>Står der et niveau ved et navn ved bordet, er det en rigtig spillers fornavn og niveau. Computeren spiller for dem, og det ændrer ikke deres niveau.</p>
   <div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`);
 };
@@ -528,6 +529,27 @@ function seating(players, real) {
   const guests = real.filter(free), own = ['Hugo', 'Rosa', 'Alma', 'Viggo', 'Karen', 'Ejnar'].map(name => ({ name }));
   for (const seat of players === 2 ? [1] : [1, 3, 2]) table[seat] = guests.shift() || own.find(free);
   return table;
+}
+// Leaving a game for a new one costs what losing it would. It is free until everyone has had a turn.
+const begun = g => g.round > 1 || g.turnNo >= g.players;
+const afterLeaving = g => nextLevel(player.level, { difficulty: g.difficulty, players: g.players, rules: g.rules, won: false, played: account.cachedGames().length });
+function leave(g) {
+  if (!g || !begun(g)) return;
+  const before = player.level, after = afterLeaving(g);
+  player = { ...player, level: after, current: null };
+  account.saveResult({
+    id: g.id, finished_at: new Date().toISOString(), players: g.players, rules: g.rules || 'us', difficulty: g.difficulty, won: false,
+    score_us: g.scores[0], score_them: g.scores[1], rounds: g.round, canastas: g.canastas || 0, closed: g.closed || 0,
+    level_before: before, level_after: after, abandoned: true
+  });
+}
+function askNew() {
+  const g = savedGame();
+  if (!g) return start();
+  const from = Math.round(player.level), to = begun(g) ? Math.round(afterLeaving(g)) : from;
+  open(`<h2>Start et nyt spil?</h2><p>${!begun(g) ? 'Det spil, du er i gang med, bliver slettet. Det er knap begyndt, så det koster ikke noget.'
+    : `<strong>Det koster på dit niveau ikke at spille færdigt.</strong> Det tæller som et nederlag, og dit niveau falder ${to < from ? `fra ${from} til ${to}` : 'lidt'}.`}</p>
+    <div class="buttons"><button class="btn main" data-act="${begun(g) ? 'resume' : 'close'}">${begun(g) ? 'Spil færdigt' : 'Fortryd'}</button><button class="btn" data-act="start">Start nyt spil</button></div>`);
 }
 async function start() {
   const id = ++run, level = difficulty(), { players } = choice;
@@ -608,11 +630,10 @@ const ACTIONS = {
   rules: showRules, menu: showMenu, close: () => dialog.close(),
   next: () => { dialog.close(); play({ type: 'next' }); },
   size: () => setBig(!isBig()),
-  resume: () => { const g = savedGame(); if (g) { run++; busy = false; game = g; ui = fresh(); step(); } },
-  new: () => (savedGame() ? open(`<h2>Start et nyt spil?</h2><p>Det spil, du er i gang med, bliver slettet. Det tæller ikke med i dit niveau.</p>
-    <div class="buttons"><button class="btn main" data-act="start">Start nyt spil</button><button class="btn" data-act="close">Fortryd</button></div>`) : start()),
+  resume: () => { if (dialog.open) dialog.close(); const g = savedGame(); if (g) { run++; busy = false; game = g; ui = fresh(); step(); } },
+  new: askNew,
   points: () => showResult(),
-  start: () => { dialog.close(); start(); },
+  start: () => { dialog.close(); leave(savedGame()); start(); },
   ranking: () => { account.store.write('canasta-news-ranking', true); page = { rows: account.cachedRanking() }; render(); scrollTo(0, 0); fetchRanking(); },
   rankinghelp: () => open(rankingHelpHTML()), home: () => { page = null; render(); scrollTo(0, 0); },
   auto: () => choose({ auto: true }), stats: () => open(statsHTML(player, account.cachedGames())), logout,

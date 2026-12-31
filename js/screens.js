@@ -100,7 +100,8 @@ function curve(levels) {
     <polyline points="${last.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/><circle cx="${x(last.length - 1)}" cy="${y(end)}" r="5"/></svg>`;
 }
 
-export function statsHTML(player, games) {
+export function statsHTML(player, all) {
+  const games = all.filter(g => !g.abandoned), left = all.length - games.length; // games left unfinished only count for the level
   const won = games.filter(g => g.won), head = `<h2>${esc(player.first_name)} ${esc(player.last_name)}</h2>${rulesHTML(player)}<h3>Statistik</h3>`;
   const close = `<h3>Andre spillere</h3><p>${MEET} Deres spil ændrer ikke dit niveau.</p><div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`;
   if (!games.length) return `${head}<p>Dit niveau er ${Math.round(player.level)}. Når du har spillet dit første spil færdigt, kan du se din udvikling her.</p>${close}`;
@@ -113,18 +114,19 @@ export function statsHTML(player, games) {
   const change = g => { const d = Math.round(g.level_after) - Math.round(g.level_before); return `${Math.round(g.level_after)}${d ? ` (${d > 0 ? '+' : '−'}${Math.abs(d)})` : ''}`; };
   return `${head}
     <div class="figures"><div><b>${Math.round(player.level)}</b>Niveau</div><div><b>${num(games.length)}</b>Spil</div><div><b>${percent(won.length, games.length)}</b>Vundet</div></div>
-    <h3>Dit niveau</h3>${curve([games[0].level_before, ...games.map(g => g.level_after)])}
+    <h3>Dit niveau</h3>${curve([all[0].level_before, ...all.map(g => g.level_after)])}
     <h3>Rekorder</h3><table><tbody>
       <tr><td>Højeste niveau</td><td>${Math.round(Math.max(games[0].level_before, ...games.map(g => g.level_after)))}</td></tr>
       <tr><td>Sværeste modstandere, du har slået</td><td>${won.length ? Math.max(...won.map(g => g.difficulty)) : '–'}</td></tr>
       <tr><td>Flest sejre i træk</td><td>${best}</td></tr>
       <tr><td>Flest point i et spil</td><td>${num(Math.max(...games.map(g => g.score_us)))}</td></tr>
       <tr><td>Canastaer i alt</td><td>${num(total('canastas'))}</td></tr>
-      <tr><td>Runder, du har lukket</td><td>${num(total('closed'))} af ${num(total('rounds'))}</td></tr></tbody></table>
+      <tr><td>Runder, du har lukket</td><td>${num(total('closed'))} af ${num(total('rounds'))}</td></tr>
+      ${left ? `<tr><td>Spil, du ikke har spillet færdigt</td><td>${num(left)}</td></tr>` : ''}</tbody></table>
     <h3>Efter sværhedsgrad</h3><table>${heading('Modstandere')}<tbody>${BANDS.map(([from, name], i) => row(`${name} (${from}–${(BANDS[i + 1]?.[0] || 101) - 1})`, inBand(i))).join('')}</tbody></table>
     <h3>Efter antal spillere</h3><table>${heading('Bord')}<tbody>${row('4 spillere', games.filter(g => g.players === 4))}${row('2 spillere', games.filter(g => g.players === 2))}</tbody></table>
     ${games.some(g => g.rules && g.rules !== 'us') ? `<h3>Efter regler</h3><table>${heading('Regler')}<tbody>${RULE_SETS.map(([id, name]) => row(name, games.filter(g => (g.rules || 'us') === id))).join('')}</tbody></table>` : ''}
     ${metHTML(games)}
     <h3>Seneste spil</h3><table><thead><tr><th scope="col">Dato</th><th scope="col">Mod</th><th scope="col">Point</th><th scope="col">Niveau</th></tr></thead><tbody>
-      ${games.slice(-10).reverse().map(g => `<tr><td>${new Date(g.finished_at).toLocaleDateString('da', { day: 'numeric', month: 'short' })}<br><strong>${g.won ? 'Vundet' : 'Tabt'}</strong></td><td>${g.difficulty}</td><td>${num(g.score_us)}<br>${num(g.score_them)}</td><td>${change(g)}</td></tr>`).join('')}</tbody></table>${close}`;
+      ${all.slice(-10).reverse().map(g => `<tr><td>${new Date(g.finished_at).toLocaleDateString('da', { day: 'numeric', month: 'short' })}<br><strong>${g.abandoned ? 'Afbrudt' : g.won ? 'Vundet' : 'Tabt'}</strong></td><td>${g.difficulty}</td><td>${num(g.score_us)}<br>${num(g.score_them)}</td><td>${change(g)}</td></tr>`).join('')}</tbody></table>${close}`;
 }

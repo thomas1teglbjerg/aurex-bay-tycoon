@@ -55,6 +55,6 @@ export function rankingHTML({ rows, error }, played) {
 
 export const rankingHelpHTML = () => `<h2>Sådan virker ranglisten</h2>
   <ul><li>Din plads afhænger kun af dit niveau lige nu.</li><li>Niveauet stiger, når du vinder, og falder, når du taber. Slår du svære modstandere, stiger det mest.</li>
-  <li>Du kommer på listen, når du har spillet ${TRIAL} hele spil. De finder dit niveau.</li><li>Dit niveau falder ikke, fordi du holder pause.</li>
+  <li>Du kommer på listen, når du har spillet ${TRIAL} hele spil. De finder dit niveau.</li><li>Dit niveau falder ikke, fordi du holder pause.</li><li>Starter du et nyt spil uden at spille det gamle færdigt, tæller det som et nederlag.</li>
   <li>Pilene viser, hvor mange pladser man er rykket på en uge.</li><li>Alle på listen kan se dit fornavn og dit niveau. Andet om dig vises ikke.</li></ul>
   <div class="buttons"><button class="btn main" data-act="close">Luk</button></div>`;

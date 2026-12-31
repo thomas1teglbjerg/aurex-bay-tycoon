@@ -117,7 +117,7 @@ export async function createPlayer(p) {
 // Results that could not be sent are sent first, so the level from the server is the newest.
 async function send() {
   while (waiting().length) {
-    await insert('canasta_games?on_conflict=id', waiting()[0], 'return=minimal,resolution=ignore-duplicates', 'rules');
+    await insert('canasta_games?on_conflict=id', waiting()[0], 'return=minimal,resolution=ignore-duplicates', 'abandoned');
     write(own('unsent'), waiting().slice(1));
   }
 }
