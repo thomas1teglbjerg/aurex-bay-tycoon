@@ -161,6 +161,7 @@ h1, h2, p { margin: 0; }
 .row .card { transition: transform .12s; }
 .row .card.sel { transform: translateY(-12px); box-shadow: 0 0 0 3px var(--sun); }
 .row .card.new { border-top: 4px solid var(--sun); }
+.row .card.later { filter: brightness(.86); } /* from the pile: may be melded from the next turn */
 .actions { display: flex; flex-direction: column; gap: 8px; width: 150px; flex: none; }
 .plate.me { padding: 5px 4px; }
 .btn.ready { min-height: 104px; font-size: 26px; }

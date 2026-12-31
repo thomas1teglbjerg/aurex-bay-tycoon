@@ -2,14 +2,14 @@
 // that has been on the table, plays each possible move to the end of the round in many such deals,
 // and picks the move that wins the game most often. It only gets viewFor(state, seat).
 import {
-  RULES, act, rankOf, isWild, isCanasta, isRed3, isBlack3, pointsOf, teamOf, hasOpened, minimumFor, pileBlocked, sum, spareWild, rulesOf, firstLap
+  RULES, act, rankOf, isWild, isCanasta, isRed3, isBlack3, pointsOf, teamOf, hasOpened, minimumFor, pileBlocked, sum, spareWild, rulesOf, firstLap, canPick
 } from './engine.js';
-import { ruleMove, byRank, closingSpot } from './bot.js';
+import { ruleMove, byRank, closingSpot, free } from './bot.js';
 
 const copy = s => ({
   ...s, scores: [...s.scores], stock: [...s.stock], pile: [...s.pile], hands: s.hands.map(h => [...h]),
   melds: s.melds.map(m => { const o = {}; for (const r in m) o[r] = [...m[r]]; return o; }),
-  reds: s.reds.map(r => [...r]), laid: [...s.laid], before: [...s.before], known: undefined
+  reds: s.reds.map(r => [...r]), locked: s.locked || [], laid: [...s.laid], before: [...s.before], known: undefined
 });
 const view = s => ({ ...s, seat: s.turn, hand: s.hands[s.turn], counts: s.hands.map(h => h.length), stockCount: s.stock.length });
 
@@ -37,11 +37,12 @@ function worth(s, team) {
 }
 
 function candidates(v) {
-  const team = teamOf(v.seat), list = [ruleMove(v)], wild = v.hand.filter(isWild).sort((a, b) => pointsOf(a) - pointsOf(b));
-  const sets = Object.entries(byRank(v.hand));
+  const team = teamOf(v.seat), list = [ruleMove(v)], hand = free(v), wild = hand.filter(isWild).sort((a, b) => pointsOf(a) - pointsOf(b));
+  const sets = Object.entries(byRank(hand));
   if (v.phase === 'draw') {
     list.push({ type: 'draw' });
-    if (!pileBlocked(v)) {
+    if (canPick(v)) list.push({ type: 'take', cards: [] });
+    else if (!pileBlocked(v)) {
       const rank = rankOf(v.pile.at(-1)), mine = v.hand.filter(c => rankOf(c) === rank);
       if (hasOpened(v, team)) {
         if (mine.length > 1) list.push({ type: 'take', cards: mine }, { type: 'take', cards: mine.slice(0, 2) });
@@ -65,7 +66,7 @@ function candidates(v) {
       list.push({ type: 'meld', groups: [{ rank, cards: [wild[0]] }] });
       if (missing > 1 && missing <= Math.min(3, wild.length)) list.push({ type: 'meld', groups: [{ rank, cards: wild.slice(0, missing) }] });
     }
-    const threes = v.hand.filter(isBlack3);
+    const threes = hand.filter(isBlack3);
     if (threes.length > 2) list.push({ type: 'meld', groups: [{ rank: '3', cards: threes }] });
   } else {
     // First meld: every single set, and every pair of sets, that is worth enough.

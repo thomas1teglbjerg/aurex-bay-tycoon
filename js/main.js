@@ -1,6 +1,6 @@
 import {
   newGame, apply, viewFor, rankOf, suitOf, isRed, isWild, sum, pointsOf, teamOf, minimumFor,
-  isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked, closedByDiscard, canOpen, mustTake, checkMeld, firstLap, rulesOf
+  isCanasta, hasOpened, pluralRank, isFrozen, pileBlocked, closedByDiscard, canOpen, mustTake, checkMeld, firstLap, rulesOf, canPick
 } from '../supabase/functions/_shared/engine.js';
 import { safeMove } from '../supabase/functions/_shared/bot.js';
 import { chooseMove, nextLevel, bandOf, EXPERIENCE } from '../supabase/functions/_shared/level.js';
@@ -203,6 +203,7 @@ function meld(target = null) {
 function takePile() {
   const blocked = pileBlocked(game);
   if (blocked) return say(blocked);
+  if (canPick(game)) return play({ type: 'take', cards: [] });
   const rank = rankOf(game.pile.at(-1)), staged = ui.draft.find(g => g.rank === rank);
   // Everything chosen goes down together: cards of the top card's rank with it, other ranks as melds of their own.
   const chosen = [...ui.sel], others = sortOut(chosen.filter(c => isWild(c) || rankOf(c) !== rank));
@@ -293,7 +294,7 @@ function myPlateHTML() {
   const on = game.turn === ME && game.phase !== 'over' && (!busy || game.last?.seat === ME);
   const todo = ui.draft.length ? `${sum(ui.draft.flatMap(g => g.cards))} af ${minimumFor(game.scores[teamOf(ME)])} point`
     : game.phase === 'play' ? (firstLap(game) ? 'Kassér et kort' : 'Læg ud eller kassér') : mustTake(game) ? 'Tag bunken' : !game.stock.length ? 'Trækbunken er tom'
-    : pileBlocked(game) ? 'Træk fra trækbunken' : 'Træk eller tag bunken';
+    : canPick(game) ? 'Træk eller tag kortet' : pileBlocked(game) ? 'Træk fra trækbunken' : 'Træk eller tag bunken';
   return `<div class="plate me${on ? ' on' : ''}" aria-hidden="true"><b>${on ? 'Din tur' : fullName()}</b><span>${on ? todo : `${game.hands[ME].length} kort`}</span></div>`;
 }
 
@@ -327,7 +328,7 @@ function handHTML() {
   let html = '';
   for (let r = 0; r < rows; r++) {
     html += '<div class="row">' + cards.slice(r * per, (r + 1) * per).map((c, i) =>
-      `<button class="${cls(c)}${ui.sel.has(c) ? ' sel' : ''}${ui.got.includes(c) ? ' new' : ''}" data-card="${c}" aria-pressed="${ui.sel.has(c)}" aria-label="${label(c)}${ui.got.includes(c) ? ', lige trukket' : ''}" style="${i ? `margin-left:${(step - cw).toFixed(1)}px` : ''}">${face(c)}</button>`).join('') + '</div>';
+      `<button class="${cls(c)}${ui.sel.has(c) ? ' sel' : ''}${ui.got.includes(c) ? ' new' : ''}${game.locked?.includes(c) ? ' later' : ''}" data-card="${c}" aria-pressed="${ui.sel.has(c)}" aria-label="${label(c)}${ui.got.includes(c) ? ', lige trukket' : ''}${game.locked?.includes(c) ? ', kan først lægges ud i næste tur' : ''}" style="${i ? `margin-left:${(step - cw).toFixed(1)}px` : ''}">${face(c)}</button>`).join('') + '</div>';
   }
   return html;
 }
@@ -484,14 +485,16 @@ const showRules = () => {
   <ul>${li(`${dk ? 'Træk to kort fra trækbunken' : cs ? 'Træk ét kort fra trækbunken' : 'Træk fra trækbunken: ét kort med 4 spillere, to med 2 spillere'}. Eller tag hele kasseringsbunken.`,
     'Læg ud, hvis du vil. Vælg kort, og tryk Læg ud, eller tryk på en af jeres udlægninger for at lægge til.',
     `Vælg ét kort, og tryk Kassér.${dk ? ' Jokere og toere må ikke kasseres.' : ''}`,
-    !us && 'I første omgang må ingen lægge ud eller tage bunken.')}</ul>
+    !us && 'I første omgang må ingen lægge ud eller tage bunken.',
+    cs && 'Den første spiller må tage det kort, der er vendt op ved start, på hånden i stedet for at trække.')}</ul>
   <h3>Udlægninger</h3>
   <ul>${li(`Mindst 3 kort af samme værdi, heraf mindst 2 ægte. Jokere og toere kan erstatte andre kort, ${us ? 'højst 3 i hver udlægning' : 'men der skal altid være flest ægte kort'}.`,
     'Jeres første udlægning i en runde skal give 50 point. Den skal give 90, når I har 1.500 point, 120 fra 3.000 og 15, hvis I er under nul. Flere udlægninger kan tælles sammen.',
     us && 'Kan du lægge hele hånden på én gang med det antal canastaer, der kræves, behøver du ikke nå det antal point, hvis du har trukket fra trækbunken.')}</ul>
   <h3>Tag kasseringsbunken</h3>
   <ul>${li(`Det øverste kort skal lægges ud med det samme: med to ægte kort af samme værdi fra din hånd${dk ? ', også når I allerede har en udlægning af den' : ', med ét ægte kort og en joker eller toer, eller på en udlægning, I allerede har'}.`,
-    cs && 'Har I canasta i den værdi, skal du have to ægte kort på hånden.',
+    cs && 'Har I canasta i den værdi, kan I ikke tage bunken, heller ikke med to ægte kort på hånden.',
+    cs && 'Kun det øverste kort må lægges ud med det samme. Resten af bunken er lidt mørkere på hånden og må først lægges ud i din næste tur.',
     'Er det jeres første udlægning, så vælg alle de kort, du vil lægge ud, også jokere og toere, og tryk på bunken. Det øverste kort tæller med i pointene, men ikke resten af bunken.',
     !dk && 'Bunken er frossen, når der ligger en joker, en toer eller en rød treer i den. Så kræver det to ægte kort. Det samme gælder, indtil I har lagt ud.',
     dk ? 'En sort treer øverst spærrer bunken for den næste spiller.' : 'En sort treer, en joker eller en toer øverst spærrer bunken for den næste spiller.',
